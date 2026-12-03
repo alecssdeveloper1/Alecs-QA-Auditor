@@ -31,6 +31,11 @@
 
 ## Bug-uri deja rezolvate (istoric)
 
+### 2026-12-03 — Neverificat: entități HTML + timeout-uri urâte
+
+- Cauză: entități HTML în expresii Jinja pentru „cerință” → autoescape → text literal pe ecran
+- Fix: Unicode `cerință` / `cerințe`; mesaje timeout/429 prietenoase via `_friendly_not_checked_reason`
+
 ### 2026-12-03 — Inspectat ca amestecat EN/RO
 
 - Cauză: `what_it_is` lipsea din `translations.ro` → fallback EN lângă „un magazin online”

@@ -90,6 +90,27 @@ def _ro_or_blank(text, translations_ro):
     return candidate
 
 
+def _friendly_not_checked_reason(text, lang="en"):
+    try:
+        value = str(text or "").strip()
+    except Exception:
+        return ""
+    if value == "":
+        return value
+    low = value.lower()
+    if "httpsconnectionpool" in low or "read timed out" in low or "max retries exceeded" in low:
+        if lang == "ro":
+            return "Conexiunea la site a expirat (timeout). Rulează din nou auditul; pe site-uri lente unele verificări pot rămâne neverificate."
+        return "The site connection timed out. Re-run the audit; on slow sites some checks may stay unverified."
+    if "http 429" in low or ("429" in low and "pagespeed" in low):
+        if lang == "ro":
+            return "Google PageSpeed a refuzat cererea (HTTP 429 — prea multe solicitări). Încearcă din nou mai târziu."
+        return "Google PageSpeed refused the request (HTTP 429 — too many requests). Try again later."
+    if len(value) > 180:
+        value = value[:177].rstrip() + "..."
+    return value
+
+
 @app.before_request
 def _check_host_and_origin():
     try:
@@ -1153,7 +1174,7 @@ REPORT_TEMPLATE = """<!DOCTYPE html>
 <div class="more-page-meta"><span class="mono more-page-score">{{ page.get("quality_score", 0) }}/10</span>{% if page.get("looks_broken") %}<span class="broken-badge"><span class="lang-en">LOOKS BROKEN</span><span class="lang-ro" style="display:none;">ARAT&#258; STRICAT</span></span>{% endif %}{% if page.get("http_status", 0) >= 400 %}<span class="broken-badge"><span class="lang-en">HTTP {{ page.get("http_status", 0) }} ERROR</span><span class="lang-ro" style="display:none;">ERROR HTTP {{ page.get("http_status", 0) }}</span></span>{% endif %}{% if page.get("horizontal_overflow") %}<span class="broken-badge"><span class="lang-en">HORIZONTAL OVERFLOW - PAGE SCROLLS SIDEWAYS</span><span class="lang-ro" style="display:none;">DEP&#258;&#350;IRE ORIZONTAL&#258; - PAGINA SE DERULEAZ&#258; LATERAL</span></span>{% endif %}</div>
 {% endif %}
 <p class="first-impression"><span class="lang-en">{{ page.get("first_impression", "") }}</span><span class="lang-ro" style="display:none;">{{ translations_ro.get(page.get("first_impression", ""), page.get("first_impression", "")) if translations_ro else page.get("first_impression", "") }}</span></p>
-{% if page.get("search_description_present") is not none %}<p class="mono more-page-meta"><span class="lang-en">Search description: {{ "yes" if page.get("search_description_present") else "missing" }}</span><span class="lang-ro" style="display:none;">Descriere pentru c&#259;utare: {{ "da" if page.get("search_description_present") else "lipse&#351;te" }}</span></p>{% endif %}
+{% if page.get("search_description_present") is not none %}<p class="mono more-page-meta"><span class="lang-en">Search description: {{ "yes" if page.get("search_description_present") else "missing" }}</span><span class="lang-ro" style="display:none;">Descriere pentru căutare: {{ "da" if page.get("search_description_present") else "lipsește" }}</span></p>{% endif %}
 {% if page.get("main_headings_count") is not none %}<p class="mono more-page-meta"><span class="lang-en">Main headings: {{ page.get("main_headings_count") }}</span><span class="lang-ro" style="display:none;">Titluri principale: {{ page.get("main_headings_count") }}</span></p>{% endif %}
 {% if page.get("content_issues") %}<ul class="issue-list content-issues-list">{% for content_issue in page.get("content_issues") %}<li class="issue-item content-issue-item">{% if content_issue.get("quote", "") | trim %}<code class="mono">"<span class="lang-en">{{ content_issue.get("quote", "") }}</span><span class="lang-ro" style="display:none;">{{ translations_ro.get(content_issue.get("quote", ""), content_issue.get("quote", "")) if translations_ro else content_issue.get("quote", "") }}</span>"</code> {% endif %}<span class="content-issue-problem"><span class="lang-en">{{ content_issue.get("problem", "") }}</span><span class="lang-ro" style="display:none;">{{ translations_ro.get(content_issue.get("problem", ""), content_issue.get("problem", "")) if translations_ro else content_issue.get("problem", "") }}</span></span></li>{% endfor %}</ul>{% endif %}
 <details class="issues-details"><summary><span class="lang-en">{{ page.get("issues") | length }} issues Ember saw</span><span class="lang-ro" style="display:none;">{{ page.get("issues") | length }} probleme v&#259;zute de Ember</span></summary>
@@ -1272,7 +1293,7 @@ REPORT_TEMPLATE = """<!DOCTYPE html>
 <summary class="checklist-cat-row"><span class="checklist-cat-name"><span class="lang-en">{{ group.category }}</span><span class="lang-ro" style="display:none;">{{ translations_ro.get(group.category, group.category) if translations_ro else group.category }}</span></span><span class="checklist-strip">{% for checklist_entry in group.entries %}{% if checklist_entry.get("status") == "pass" %}<span class="sq sq-pass"></span>{% elif checklist_entry.get("status") == "fail" %}<span class="sq sq-fail"></span>{% else %}<span class="sq sq-notchecked"></span>{% endif %}{% endfor %}</span><span class="checklist-cat-count"><span class="lang-en">{{ group.passed }} of {{ group.checked }}</span><span class="lang-ro" style="display:none;">{{ group.passed }} de {{ group.checked }}</span></span></summary>
 <div class="checklist-cat-body">
 {% for checklist_entry in group.entries %}
-<div class="req-row"><div class="req-main">{% if checklist_entry.get("status") == "pass" %}<span class="req-mark req-mark-pass">&#10003;</span>{% elif checklist_entry.get("status") == "fail" %}<span class="req-mark req-mark-fail">&#10007;</span>{% else %}<span class="req-mark req-mark-notchecked">&#9675;</span>{% endif %}<span class="req-label"><span class="lang-en">{{ checklist_entry.get("label", "") }}</span><span class="lang-ro" style="display:none;">{{ translations_ro.get(checklist_entry.get("label", ""), checklist_entry.get("label", "")) if translations_ro else checklist_entry.get("label", "") }}</span></span></div>{% if checklist_entry.get("measured") %}<p class="req-measured"><span class="lang-en">{{ checklist_entry.get("measured", "") }}</span><span class="lang-ro" style="display:none;">{{ ro_lookup(checklist_entry.get("measured", ""), translations_ro, site_profile) }}</span></p>{% endif %}</div>
+<div class="req-row"><div class="req-main">{% if checklist_entry.get("status") == "pass" %}<span class="req-mark req-mark-pass">&#10003;</span>{% elif checklist_entry.get("status") == "fail" %}<span class="req-mark req-mark-fail">&#10007;</span>{% else %}<span class="req-mark req-mark-notchecked">&#9675;</span>{% endif %}<span class="req-label"><span class="lang-en">{{ checklist_entry.get("label", "") }}</span><span class="lang-ro" style="display:none;">{{ translations_ro.get(checklist_entry.get("label", ""), checklist_entry.get("label", "")) if translations_ro else checklist_entry.get("label", "") }}</span></span></div>{% if checklist_entry.get("measured") %}<p class="req-measured"><span class="lang-en">{{ friendly_not_checked_reason(checklist_entry.get("measured", ""), "en") }}</span><span class="lang-ro" style="display:none;">{{ friendly_not_checked_reason(ro_lookup(checklist_entry.get("measured", ""), translations_ro, site_profile), "ro") }}</span></p>{% endif %}</div>
 {% endfor %}
 </div>
 </details>
@@ -1341,8 +1362,8 @@ REPORT_TEMPLATE = """<!DOCTYPE html>
 </div>
 {% endif %}
 {% if not_checked_groups %}
-<div class="section-label"><span class="lang-en">Not checked this time ({{ not_checked_total }} {{ "requirement" if not_checked_total == 1 else "requirements" }})</span><span class="lang-ro" style="display:none;">Neverificat de data aceasta ({{ not_checked_total }} {{ "cerin&#355;&#259;" if not_checked_total == 1 else "cerin&#355;e" }})</span></div>
-<div class="not-checked-list">{% for not_checked_group in not_checked_groups %}<div class="not-checked-group"><p class="not-checked-reason"><span class="lang-en">{{ not_checked_group.reason_display }} ({{ not_checked_group.count }} {{ "requirement" if not_checked_group.count == 1 else "requirements" }})</span><span class="lang-ro" style="display:none;">{{ not_checked_group.reason_ro }} ({{ not_checked_group.count }} {{ "cerin&#355;&#259;" if not_checked_group.count == 1 else "cerin&#355;e" }})</span></p>{% for not_checked_label in not_checked_group.labels %}<div class="not-checked-label"><span class="lang-en">{{ not_checked_label.label }}</span><span class="lang-ro" style="display:none;">{{ not_checked_label.label_ro }}</span></div>{% endfor %}</div>{% endfor %}</div>
+<div class="section-label"><span class="lang-en">Not checked this time ({{ not_checked_total }} {{ "requirement" if not_checked_total == 1 else "requirements" }})</span><span class="lang-ro" style="display:none;">Neverificat de data aceasta ({{ not_checked_total }} {{ "cerință" if not_checked_total == 1 else "cerințe" }})</span></div>
+<div class="not-checked-list">{% for not_checked_group in not_checked_groups %}<div class="not-checked-group"><p class="not-checked-reason"><span class="lang-en">{{ not_checked_group.reason_display }} ({{ not_checked_group.count }} {{ "requirement" if not_checked_group.count == 1 else "requirements" }})</span><span class="lang-ro" style="display:none;">{{ not_checked_group.reason_ro }} ({{ not_checked_group.count }} {{ "cerință" if not_checked_group.count == 1 else "cerințe" }})</span></p>{% for not_checked_label in not_checked_group.labels %}<div class="not-checked-label"><span class="lang-en">{{ not_checked_label.label }}</span><span class="lang-ro" style="display:none;">{{ not_checked_label.label_ro }}</span></div>{% endfor %}</div>{% endfor %}</div>
 {% endif %}
 <div class="section-label"><span class="lang-en">Measured facts</span><span class="lang-ro" style="display:none;">Date m&#259;surate</span></div>
 <details class="raw-panel"><summary><span class="lang-en">Measured facts file</span><span class="lang-ro" style="display:none;">Fi&#351;ier cu date m&#259;surate</span></summary><p><a href="/facts/{{ audit_id }}"><span class="lang-en">Measured facts JSON</span><span class="lang-ro" style="display:none;">Date m&#259;surate &#238;n JSON</span></a></p></details>
@@ -2464,12 +2485,12 @@ def _build_context(result):
             _nc_groups = sorted(_nc_groups, key=lambda _g: -_g["count"])
             for _grp in _nc_groups:
                 _raw_r = _grp["reason"]
-                _grp["reason_display"] = _cap_first(_raw_r)
                 if _raw_r == "No reason was recorded":
-                    _ro_r = translations_ro.get(_raw_r, "Nu a fost &#238;nregistrat niciun motiv")
+                    _ro_r = translations_ro.get(_raw_r, "Nu a fost înregistrat niciun motiv")
                 else:
-                    _ro_r = translations_ro.get(_raw_r, _raw_r)
-                _grp["reason_ro"] = _cap_first(_ro_r)
+                    _ro_r = _ro_lookup(_raw_r, translations_ro, site_profile)
+                _grp["reason_display"] = _cap_first(_friendly_not_checked_reason(_raw_r, "en"))
+                _grp["reason_ro"] = _cap_first(_friendly_not_checked_reason(_ro_r, "ro"))
             not_checked_groups = _nc_groups
             not_checked_total = _nc_total
         except Exception:
@@ -2525,12 +2546,13 @@ def _build_context(result):
             "first_sentence": _first_sentence,
             "ro_lookup": _ro_lookup,
             "ro_or_blank": _ro_or_blank,
+            "friendly_not_checked_reason": _friendly_not_checked_reason,
         }
         return context
     except Exception:
         empty_facts = {"visual": [], "not_checked": [], "recommendation": "", "repair_total_low_usd": 0.0, "repair_total_high_usd": 0.0, "rebuild_low_usd": 0.0, "rebuild_high_usd": 0.0, "checklist": [], "bot_wall": {"detected": False, "reason": ""}}
         empty_report = {"verdict": "", "findings": [], "whats_fine": [], "first_fix": "", "repair_or_rebuild": ""}
-        return {"result": {}, "audit_id": "", "url": "", "elapsed_seconds": 0.0, "ember_cost_usd": 0.0, "ember_calls": 0, "model": "", "step_measure": 0.0, "step_vision": 0.0, "step_report": 0.0, "step_verify": 0.0, "has_step_verify": False, "fix_code": {}, "verification": {}, "evidence": {}, "cards": {}, "cards_ro": {}, "translations_ro": {}, "translations": {}, "proof_by_check": {}, "proof": {}, "facts": empty_facts, "facts_json": "{}", "reports": {"en": empty_report, "ro": empty_report}, "checklist": [], "checklist_pass": 0, "checklist_checked": 0, "bot_wall": {"detected": False, "reason": ""}, "more_pages": {"links_found": 0, "pages": []}, "catalog": {"found": False, "platform": "", "products_read": 0, "truncated": False, "stats": {"not_purchasable": 0, "short": 0, "empty": 0}, "not_purchasable": 0, "short": 0, "empty": 0, "thin_or_empty": 0, "flag_counts": {"payment_request": 0, "test_or_placeholder": 0, "personal_or_order_data": 0, "serial_number": 0}, "not_goods_for_sale": 0, "flags": [], "batches": 0, "calls": 0}, "scoreboard": {"passed": 0, "checked": 0, "categories": []}, "checklist_groups": [], "shopper": {"ran": False, "goal": "", "reached_goal": False, "claimed_unverified": False, "evidence": "", "evidence_verified": False, "stuck_reason": "", "steps_taken": 0, "steps": []}, "browser_facts": {}, "browser": {}, "grade": {"grade": "", "tone": "good", "critical": 0, "important": 0, "minor": 0, "met": 0, "checked": 0, "not_checked": 0, "one_line": ""}, "takes": {"en": [], "ro": []}, "what_works": [], "site_profile": {"type": "", "type_plain": "", "what_it_is": "", "visitor_goal": ""}, "exploration": {"ledger": [], "withdrawn": [], "home": "", "pages_opened": 0}, "visitor_goal": "", "sources_ember": 0, "sources_code": 0, "sources_total": 0, "not_checked_groups": [], "not_checked_total": 0, "first_sentence": _first_sentence, "ro_lookup": _ro_lookup, "ro_or_blank": _ro_or_blank}
+        return {"result": {}, "audit_id": "", "url": "", "elapsed_seconds": 0.0, "ember_cost_usd": 0.0, "ember_calls": 0, "model": "", "step_measure": 0.0, "step_vision": 0.0, "step_report": 0.0, "step_verify": 0.0, "has_step_verify": False, "fix_code": {}, "verification": {}, "evidence": {}, "cards": {}, "cards_ro": {}, "translations_ro": {}, "translations": {}, "proof_by_check": {}, "proof": {}, "facts": empty_facts, "facts_json": "{}", "reports": {"en": empty_report, "ro": empty_report}, "checklist": [], "checklist_pass": 0, "checklist_checked": 0, "bot_wall": {"detected": False, "reason": ""}, "more_pages": {"links_found": 0, "pages": []}, "catalog": {"found": False, "platform": "", "products_read": 0, "truncated": False, "stats": {"not_purchasable": 0, "short": 0, "empty": 0}, "not_purchasable": 0, "short": 0, "empty": 0, "thin_or_empty": 0, "flag_counts": {"payment_request": 0, "test_or_placeholder": 0, "personal_or_order_data": 0, "serial_number": 0}, "not_goods_for_sale": 0, "flags": [], "batches": 0, "calls": 0}, "scoreboard": {"passed": 0, "checked": 0, "categories": []}, "checklist_groups": [], "shopper": {"ran": False, "goal": "", "reached_goal": False, "claimed_unverified": False, "evidence": "", "evidence_verified": False, "stuck_reason": "", "steps_taken": 0, "steps": []}, "browser_facts": {}, "browser": {}, "grade": {"grade": "", "tone": "good", "critical": 0, "important": 0, "minor": 0, "met": 0, "checked": 0, "not_checked": 0, "one_line": ""}, "takes": {"en": [], "ro": []}, "what_works": [], "site_profile": {"type": "", "type_plain": "", "what_it_is": "", "visitor_goal": ""}, "exploration": {"ledger": [], "withdrawn": [], "home": "", "pages_opened": 0}, "visitor_goal": "", "sources_ember": 0, "sources_code": 0, "sources_total": 0, "not_checked_groups": [], "not_checked_total": 0, "first_sentence": _first_sentence, "ro_lookup": _ro_lookup, "ro_or_blank": _ro_or_blank, "friendly_not_checked_reason": _friendly_not_checked_reason}
 
 
 @app.route("/")
