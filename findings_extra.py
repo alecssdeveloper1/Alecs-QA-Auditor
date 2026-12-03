@@ -1079,6 +1079,12 @@ def _build_impl(facts):
             for issue in content_issues:
                 if isinstance(issue, dict) and _clean(issue.get("kind")) in ("placeholder", "template_leftover", "typo"):
                     quote = _clean(issue.get("quote")) or _clean(issue.get("problem"))
+                    try:
+                        from content_review import _is_benign_ro_nav_or_legal_label
+                        if quote and _is_benign_ro_nav_or_legal_label(quote):
+                            continue
+                    except Exception:
+                        pass
                     if quote:
                         content_bad.append('"' + quote + '" on ' + url)
                     else:

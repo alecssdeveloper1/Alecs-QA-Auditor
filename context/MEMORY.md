@@ -35,6 +35,12 @@
 
 ## Bug-uri deja rezolvate (istoric)
 
+### 2026-12-03 — False positive: „Termeni si conditii” ca typo/șablon
+
+- Cauză: Ember marca lipsa diacriticelor din etichete legale/nav ca typo → `inner_pages_content` Important
+- Fix: regulă în prompt + `_is_benign_ro_nav_or_legal_label()` (filtrează typo/placeholder/template pe etichete tip Termeni/Politica/GDPR)
+- Completat `_fixed_ro_pairs` pentru etichete checklist rămase în EN
+
 ### 2026-12-03 — False positive: politica de confidențialitate „neterminată”
 
 - Cauză: review-ul citea tot HTML-ul paginii (header Woodmart + meniu mobil) și trata chrome ca text de politică (`ADD ANYTHING HERE…`, `Constructor antet…`)

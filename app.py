@@ -2040,6 +2040,21 @@ def _build_context(result):
             ("finished", "a finalizat"),
             ("jumped to a section", "a s\u0103rit la o sec\u021biune"),
             ("tapped", "a atins"),
+            ("No plain http links", "F\u0103r\u0103 linkuri http simple"),
+            ("Outside scripts are pinned to a version", "Scripturile externe sunt fixate la o versiune"),
+            ("Few outside services on each page", "Pu\u021bine servicii externe pe fiecare pagin\u0103"),
+            ("One clear phone number", "Un num\u0103r de telefon clar"),
+            ("A missing page helps the visitor on", "O pagin\u0103 lips\u0103 \u00eel ajut\u0103 pe vizitator mai departe"),
+            ("Each page has its own main heading", "Fiecare pagin\u0103 are propriul s\u0103u titlu principal"),
+            ("Sitemap lists only real pages", "Sitemap-ul listeaz\u0103 doar pagini reale"),
+            ("Machine-readable data is correct", "Datele lizibile automat sunt corecte"),
+            ("No leftover pages", "F\u0103r\u0103 pagini r\u0103mase \u00een urm\u0103"),
+            ("One simple technology stack", "O singur\u0103 stiv\u0103 tehnologic\u0103 simpl\u0103"),
+            ("Mail sender list is strict", "Lista expeditorilor de e-mail este strict\u0103"),
+            ("Mail abuse reports are collected", "Rapoartele de abuz prin e-mail sunt colectate"),
+            ("Catalog data is tidy", "Datele din catalog sunt ordonate"),
+            ("Product titles are distinct", "Titlurile produselor sunt distincte"),
+            ("Security headers are present", "Antetele de securitate sunt prezente"),
         ]
         for _k, _v in _fixed_ro_pairs:
             translations_ro[_k] = _v

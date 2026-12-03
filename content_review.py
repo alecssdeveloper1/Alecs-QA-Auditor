@@ -121,6 +121,68 @@ def _looks_like_site_chrome_quote(quote):
     return False
 
 
+def _fold_ro_ascii(text):
+    try:
+        value = _normalize(text)
+    except Exception:
+        return ""
+    if not value:
+        return ""
+    table = str.maketrans(
+        {
+            "ă": "a",
+            "â": "a",
+            "î": "i",
+            "ș": "s",
+            "ş": "s",
+            "ț": "t",
+            "ţ": "t",
+        }
+    )
+    value = value.translate(table)
+    value = re.sub(r"[^\w\s]", " ", value, flags=re.UNICODE)
+    return " ".join(value.split())
+
+
+_BENIGN_RO_NAV_LABELS = {
+    "termeni si conditii",
+    "termeni si conditiile",
+    "politica de confidentialitate",
+    "politica confidentialitate",
+    "politica de cookie uri",
+    "politica cookies",
+    "politica cookie",
+    "politica privind cookie urile",
+    "politica de retur",
+    "politica de livrare",
+    "politica de livrare si plata",
+    "despre noi",
+    "intrebari frecvente",
+    "cum functioneaza",
+    "compatibilitate esim",
+    "contact",
+    "gdpr",
+    "acasa",
+    "magazin",
+    "cos",
+    "contul meu",
+}
+
+
+def _is_benign_ro_nav_or_legal_label(quote):
+    try:
+        folded = _fold_ro_ascii(quote)
+    except Exception:
+        return False
+    if not folded:
+        return False
+    if folded in _BENIGN_RO_NAV_LABELS:
+        return True
+    if len(folded) <= 40 and folded.startswith("politica "):
+        return True
+    return False
+
+
 def _extract_privacy_body_html(raw):
     try:
         if raw is None:
@@ -243,10 +305,13 @@ def review_content(page_text, url, audit_id="", inner_page=False):
             + "\nEND_PAGE_TEXT\n"
             "Ask for problems of exactly these kinds:\n"
             + kinds_text
-            + "Report a problem only when you are confident a careful human editor would agree. "
+            +             "Report a problem only when you are confident a careful human editor would agree. "
             "The starting values of calculators, forms and price estimators (such as a total of zero) are not placeholders. "
             "Names of customers, partners, brands and products are not template leftovers. "
             "Menu labels and button labels are not sentences and are not grammar mistakes. "
+            "Missing Romanian diacritics in short menu, footer or legal labels "
+            "(for example 'Termeni si conditii' instead of 'Termeni și condiții', "
+            "or 'Politica de confidentialitate') are NOT typos and NOT template leftovers.\n"
             "A short symbol such as a question mark used as a help icon is not a problem. "
             "Customer reviews and testimonials are quoted speech and are never reported, whatever their language or spelling. "
             "A product or collection description that ends with three dots because the page shortens it is not a placeholder. "
@@ -353,6 +418,9 @@ def review_content(page_text, url, audit_id="", inner_page=False):
                         dropped += 1
                         continue
                     if len(quote.strip()) < 4:
+                        dropped += 1
+                        continue
+                    if kind in ("typo", "placeholder", "template_leftover") and _is_benign_ro_nav_or_legal_label(quote):
                         dropped += 1
                         continue
                     if _normalize(quote) not in normalized_page:
