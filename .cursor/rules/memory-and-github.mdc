@@ -1,0 +1,16 @@
+---
+description: Actualizează memoria proiectului și împinge pe GitHub după fiecare modificare
+alwaysApply: true
+---
+
+# Memorie + GitHub
+
+- Răspunde utilizatorului mereu în **română**.
+- Citește `context/MEMORY.md` la începutul sarcinilor pe acest proiect.
+- După orice modificare de cod sau docs:
+  1. Actualizează `context/MEMORY.md` dacă ai învățat ceva nou (decizie, bug, convenție, URL, workflow).
+  2. Fă **commit** cu mesaj clar (de ce, nu doar ce).
+  3. Fă **push** pe `origin/main` imediat.
+- Nu lăsa modificări doar locale dacă utilizatorul a cerut sync GitHub (implicit pe acest proiect: da).
+- Nu modifica `git config`. Dacă lipsește identitatea, folosește env `GIT_AUTHOR_NAME` / `GIT_AUTHOR_EMAIL` / `GIT_COMMITTER_*` pe commit (Alecs / alecssdeveloper@gmail.com).
+- Nu comite secrete (`.env`, chei API).

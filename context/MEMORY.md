@@ -1,0 +1,78 @@
+# Alecs QA Auditor — Memorie proiect
+
+- **Ce este:** fork personalizat (Alecs) al Muse Ember Website QA Auditor, raport bilingv EN+RO
+- **Repo:** https://github.com/alecssdeveloper1/Alecs-QA-Auditor
+- **Local:** `d:\audit\qa-auditor-alecs`, server Flask `http://127.0.0.1:5055`
+- **Licență upstream:** AGPL-3.0
+- **Limbă UI agent:** răspunsurile către utilizator sunt mereu în română
+
+## Workflow obligatoriu
+
+1. După orice modificare de cod/docs: actualizează această memorie dacă e relevant
+2. Commit + push pe `main` (GitHub) imediat după modificări
+3. Nu lăsa schimbări netrimise pe remote
+
+## Stack
+
+- Python + Flask (`app.py`), Playwright Chromium, Muse Ember (API key)
+- Pipeline: measure → vision → report → translate RO → priority takes
+- Rezultate: `runs/<audit_id>/result.json` + screenshots
+- Reafișare raport fără re-audit: `/view/<audit_id>`
+
+## Convenții RO importante
+
+- Finding EN: `id="finding-{{check}}"`; finding RO: `id="finding-ro-{{check}}"`
+- Link „Detaliu complet” → `#finding-ro-…`; `openFinding()` alege ID-ul după `currentLang`
+- Stamp-uri RO în template: Unicode real (`NECESITĂ LUCRU`), nu entități HTML în `{{ }}` (altfel apar `NECESIT&#258;`)
+- Rezumat compact: folosește `first_sentence()` — nu `plain.split(".")[0]` (taie zecimalele tip `6.36`)
+- „Pixel” (tracking) nu se traduce ca „pantofi”; post-fix `_fix_ro_pixel_shoes()` + reguli în `translate.py` / `priority.py`
+- Diacritice RO: ș ț ă î â (virgulă jos), nu cedilla spaniolă ţ/ş
+- `what_it_is` / `type_plain` trebuie colectate la traducere (`translate.py`)
+
+## Bug-uri deja rezolvate (istoric)
+
+### 2026-12-03 — Detaliu complet mort
+
+- Cauză: link-ul RO ducea la finding EN (ascuns)
+- Fix: href `finding-ro-` + `openFinding` language-aware
+
+### 2026-12-03 — Calitate text RO în raport
+
+- Stamp HTML escape → Unicode
+- Compact plain tăiat la zecimale → `first_sentence`
+- Pantofii Google/TikTok → Pixeli
+- Prompt translate: păstrează Pixel; `what_it_is` în batch
+
+### Anterior — Detecție RO / UI
+
+- Privacy/contact keywords RO (`checks_browser`, `checks_http`)
+- DMARC `p=none` clarificat (nu „lipsă”)
+- Curățare resturi spaniole în UI
+- Mapare context `es`→`ro` (raport gol)
+- Ruta `/view` pentru audituri salvate
+
+## Fișiere cheie
+
+| Fișier | Rol |
+|---|---|
+| `app.py` | UI Flask, template raport, `_build_context`, `openFinding` |
+| `pipeline.py` | orchestrare audit |
+| `translate.py` | EN→RO batch |
+| `priority.py` | top takes + why |
+| `findings*.py` | findings din măsurători |
+| `checks_*.py` | măsurători browser/HTTP |
+| `netguard.py` | guard rețea |
+| `runs/` | output local (nu pe GitHub) |
+
+## Git / identitate
+
+- Remote: `origin` → `alecssdeveloper1/Alecs-QA-Auditor`
+- Branch: `main`
+- Dacă lipsește `user.email` local: folosește env `GIT_AUTHOR_*` / `GIT_COMMITTER_*` pe commit (nu modifica `git config`)
+- Autor cunoscut din istoric: Alecs `<alecssdeveloper@gmail.com>`
+
+## Note operaționale
+
+- `.env` cu chei API (nu comite)
+- Server: `.\.venv\Scripts\python app.py` pe port 5055
+- Restart după schimbări în `app.py` (nu e debug reload)

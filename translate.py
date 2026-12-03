@@ -58,7 +58,10 @@ def _build_prompt(batch):
         lines.append("Rules:")
         lines.append("- Keep every number, price, percentage, web address, email address, file name and text inside quotation marks exactly as it is.")
         lines.append("- Keep product names such as Muse Ember, WordPress and Google unchanged.")
+        lines.append("- Keep tracking product names unchanged: Pixel, Meta Pixel, TikTok Pixel, Google Ads, Google Tag Manager, Google Analytics. Never translate Pixel as pantofi or shoes.")
+        lines.append("- Keep every decimal number intact (for example 6.36 seconds must stay 6.36 secunde, never cut to 6).")
         lines.append("- Translate labels as labels: keep them short, and with no final full stop when the original has none.")
+        lines.append("- Write Romanian with comma-below diacritics (ș ț ă î â), never Spanish-style cedilla letters.")
         lines.append('Answer with only a JSON list of objects with "number" and "text", one per line given.')
         lines.append("<STRINGS_TO_TRANSLATE>")
         for index, text in enumerate(batch, start=1):
@@ -66,7 +69,7 @@ def _build_prompt(batch):
         lines.append("</STRINGS_TO_TRANSLATE>")
         return "\n".join(lines)
     except Exception:
-        return "Translate the texts into neutral Latin American Romanian. Answer with only a JSON list of objects with \"number\" and \"text\"."
+        return "Translate the texts into professional Romanian. Answer with only a JSON list of objects with \"number\" and \"text\"."
 
 
 def _parse_reply(text):
@@ -372,7 +375,7 @@ def collect_strings(result):
         for container in containers:
             for entry in _entries_from(container, ("site_profile", "profile")):
                 if isinstance(entry, dict):
-                    _add_picked(out, entry, ("sentence", "summary", "description", "text", "overview"))
+                    _add_picked(out, entry, ("sentence", "summary", "description", "text", "overview", "what_it_is", "type_plain"))
                     _add_picked(out, entry, ("visitor_goal", "goal", "visitor_intent", "intent"))
                 else:
                     _add(out, entry)

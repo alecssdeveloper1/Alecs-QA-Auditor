@@ -12,6 +12,35 @@ from url_guard import check_url
 app = Flask(__name__)
 
 
+def _first_sentence(text):
+    try:
+        value = str(text or "").strip()
+    except Exception:
+        return ""
+    if value == "":
+        return ""
+    protected = re.sub(r"(\d)\.(\d)", r"\1<#DOT#>\2", value)
+    part = protected.split(".", 1)[0].replace("<#DOT#>", ".").strip()
+    if part == "":
+        return value
+    if not part.endswith("."):
+        part = part + "."
+    return part
+
+
+def _fix_ro_pixel_shoes(text):
+    try:
+        value = str(text or "")
+    except Exception:
+        return text
+    if value == "":
+        return value
+    value = re.sub(r"\b[Pp]antofii\b(?=\s+(?:Google|TikTok|Meta|Facebook|Snapchat))", "Pixeli", value)
+    value = re.sub(r"\b[Pp]antofi\b(?=\s+(?:Google|TikTok|Meta|Facebook|Snapchat))", "Pixeli", value)
+    value = re.sub(r"\b[Pp]antoful\b(?=\s+(?:Google|TikTok|Meta|Facebook|Snapchat))", "Pixelul", value)
+    return value
+
+
 @app.before_request
 def _check_host_and_origin():
     try:
@@ -665,7 +694,7 @@ REPORT_TEMPLATE = """<!DOCTYPE html>
 <div class="section-label"><span class="lang-en">At a glance</span><span class="lang-ro" style="display:none;">Pe scurt</span></div>
 <div class="grade-block tone-{{ grade.tone }}">
 <div class="grade-main">
-{% set stamp_en = grade.grade %}{% set stamp_ro = stamp_en %}{% if stamp_en|upper == "FAILING" %}{% set stamp_ro = "RESPINS" %}{% elif stamp_en|upper == "AT RISK" %}{% set stamp_ro = "&#206;N RISC" %}{% elif stamp_en|upper == "NEEDS WORK" %}{% set stamp_ro = "NECESIT&#258; LUCRU" %}{% elif stamp_en|upper == "GOOD" %}{% set stamp_ro = "BINE" %}{% elif stamp_en|upper == "EXCELLENT" %}{% set stamp_ro = "EXCELENT" %}{% elif stamp_en|upper == "REPAIR" %}{% set stamp_ro = "REPAR&#258;" %}{% elif stamp_en|upper == "REBUILD" %}{% set stamp_ro = "REF&#258;" %}{% elif stamp_en|upper == "KEEP AS IS" or stamp_en|upper == "KEEP" %}{% set stamp_ro = "P&#258;STREAZ&#258;" %}{% elif stamp_en|upper == "REACHED" %}{% set stamp_ro = "ATINS" %}{% elif stamp_en|upper == "STUCK" %}{% set stamp_ro = "BLOCAT" %}{% endif %}
+{% set stamp_en = grade.grade %}{% set stamp_ro = stamp_en %}{% if stamp_en|upper == "FAILING" %}{% set stamp_ro = "RESPINS" %}{% elif stamp_en|upper == "AT RISK" %}{% set stamp_ro = "ÎN RISC" %}{% elif stamp_en|upper == "NEEDS WORK" %}{% set stamp_ro = "NECESITĂ LUCRU" %}{% elif stamp_en|upper == "GOOD" %}{% set stamp_ro = "BINE" %}{% elif stamp_en|upper == "EXCELLENT" %}{% set stamp_ro = "EXCELENT" %}{% elif stamp_en|upper == "REPAIR" %}{% set stamp_ro = "REPARĂ" %}{% elif stamp_en|upper == "REBUILD" %}{% set stamp_ro = "REFĂ" %}{% elif stamp_en|upper == "KEEP AS IS" or stamp_en|upper == "KEEP" %}{% set stamp_ro = "PĂSTREAZĂ" %}{% elif stamp_en|upper == "REACHED" %}{% set stamp_ro = "ATINS" %}{% elif stamp_en|upper == "STUCK" %}{% set stamp_ro = "BLOCAT" %}{% endif %}
 {% if grade.grade %}<span class="grade-stamp tone-{{ grade.tone }}"><span class="lang-en">{{ stamp_en }}</span><span class="lang-ro" style="display:none;">{{ stamp_ro }}</span></span>{% endif %}
 <div class="lang-en"><h2 class="grade-headline">{{ reports.en.verdict }}</h2></div>
 <div class="lang-ro" style="display:none;"><h2 class="grade-headline">{{ reports.ro.verdict }}</h2></div>
@@ -732,7 +761,7 @@ REPORT_TEMPLATE = """<!DOCTYPE html>
 {% if takes and (takes.get("en") or takes.get("ro")) %}
 <section class="matters-section">
 <div class="section-label"><span class="lang-en">What matters most</span><span class="lang-ro" style="display:none;">Ce conteaz&#259; cel mai mult</span></div>
-<h2 class="section-title"><span class="lang-en">The findings that carry the most weight</span><span class="lang-ro" style="display:none;">Constata&#355;ile cu cea mai mare greutate</span></h2>
+<h2 class="section-title"><span class="lang-en">The findings that carry the most weight</span><span class="lang-ro" style="display:none;">Constatațiile cu cea mai mare greutate</span></h2>
 <div class="lang-en">
 <p class="chosen-line">Chosen by Muse Ember from {{ reports.en.findings|length }} findings</p>
 {% for take in takes.en %}
@@ -841,7 +870,7 @@ REPORT_TEMPLATE = """<!DOCTYPE html>
 {% if proof_by_check is defined and proof_by_check and check_name and proof_by_check.get(check_name) %}{% set proof_ns.lines = proof_by_check.get(check_name) %}{% elif finding.proof is defined and finding.proof %}{% set proof_ns.lines = finding.proof %}{% elif facts is defined and facts and facts.get("findings") and facts.get("findings") is iterable and facts.get("findings") is not string %}{% for fact_item in facts.get("findings") %}{% if fact_item is mapping and fact_item.get("proof") and (fact_item.get("check") == check_name or fact_item.get("check_name") == check_name or fact_item.get("name") == check_name) %}{% set proof_ns.lines = fact_item.get("proof") %}{% endif %}{% endfor %}{% endif %}
 {% if proof_ns.lines is string %}{% set proof_ns.lines = [proof_ns.lines] %}{% endif %}
 <details class="finding-compact" data-found-by="{{ finding.found_by or '' }}" id="finding-{{ check_name if check_name else finding.num }}">
-<summary class="compact-row"><span class="compact-num">{{ finding.num }}</span><span class="compact-title-wrap"><span class="compact-title">{{ finding.title }}</span><span class="compact-found">{{ found_label(finding) }}</span></span><span class="compact-plain">{{ finding.plain.split(".")[0] }}.</span><span class="cost-chip compact-cost">Rough cost ${{ "%.2f"|format(finding.cost_low_usd) }} - ${{ "%.2f"|format(finding.cost_high_usd) }}</span></summary>
+<summary class="compact-row"><span class="compact-num">{{ finding.num }}</span><span class="compact-title-wrap"><span class="compact-title">{{ finding.title }}</span><span class="compact-found">{{ found_label(finding) }}</span></span><span class="compact-plain">{{ first_sentence(finding.plain) }}</span><span class="cost-chip compact-cost">Rough cost ${{ "%.2f"|format(finding.cost_low_usd) }} - ${{ "%.2f"|format(finding.cost_high_usd) }}</span></summary>
 <div class="finding-item sev-{{ sev_class }}{% if disp_entry or proof_ns.lines %} has-evidence{% endif %}">
 <div class="finding-num">{{ finding.num }}</div>
 <div>
@@ -877,7 +906,7 @@ REPORT_TEMPLATE = """<!DOCTYPE html>
 {% if proof_by_check is defined and proof_by_check and check_name and proof_by_check.get(check_name) %}{% set proof_ns.lines = proof_by_check.get(check_name) %}{% elif finding.proof is defined and finding.proof %}{% set proof_ns.lines = finding.proof %}{% elif facts is defined and facts and facts.get("findings") and facts.get("findings") is iterable and facts.get("findings") is not string %}{% for fact_item in facts.get("findings") %}{% if fact_item is mapping and fact_item.get("proof") and (fact_item.get("check") == check_name or fact_item.get("check_name") == check_name or fact_item.get("name") == check_name) %}{% set proof_ns.lines = fact_item.get("proof") %}{% endif %}{% endfor %}{% endif %}
 {% if proof_ns.lines is string %}{% set proof_ns.lines = [proof_ns.lines] %}{% endif %}
 <details class="finding-compact" data-found-by="{{ finding.found_by or '' }}" id="finding-{{ check_name if check_name else finding.num }}">
-<summary class="compact-row"><span class="compact-num">{{ finding.num }}</span><span class="compact-title-wrap"><span class="compact-title">{{ finding.title }}</span><span class="compact-found">{{ found_label(finding) }}</span></span><span class="compact-plain">{{ finding.plain.split(".")[0] }}.</span><span class="cost-chip compact-cost">Rough cost ${{ "%.2f"|format(finding.cost_low_usd) }} - ${{ "%.2f"|format(finding.cost_high_usd) }}</span></summary>
+<summary class="compact-row"><span class="compact-num">{{ finding.num }}</span><span class="compact-title-wrap"><span class="compact-title">{{ finding.title }}</span><span class="compact-found">{{ found_label(finding) }}</span></span><span class="compact-plain">{{ first_sentence(finding.plain) }}</span><span class="cost-chip compact-cost">Rough cost ${{ "%.2f"|format(finding.cost_low_usd) }} - ${{ "%.2f"|format(finding.cost_high_usd) }}</span></summary>
 <div class="finding-item sev-{{ sev_class }}{% if disp_entry or proof_ns.lines %} has-evidence{% endif %}">
 <div class="finding-num">{{ finding.num }}</div>
 <div>
@@ -942,7 +971,7 @@ REPORT_TEMPLATE = """<!DOCTYPE html>
 {% if proof_by_check is defined and proof_by_check and check_name and proof_by_check.get(check_name) %}{% set proof_ns.lines = proof_by_check.get(check_name) %}{% elif finding.proof is defined and finding.proof %}{% set proof_ns.lines = finding.proof %}{% elif facts is defined and facts and facts.get("findings") and facts.get("findings") is iterable and facts.get("findings") is not string %}{% for fact_item in facts.get("findings") %}{% if fact_item is mapping and fact_item.get("proof") and (fact_item.get("check") == check_name or fact_item.get("check_name") == check_name or fact_item.get("name") == check_name) %}{% set proof_ns.lines = fact_item.get("proof") %}{% endif %}{% endfor %}{% endif %}
 {% if proof_ns.lines is string %}{% set proof_ns.lines = [proof_ns.lines] %}{% endif %}
 <details class="finding-compact" data-found-by="{{ finding.found_by or '' }}" id="finding-ro-{{ check_name if check_name else finding.num }}">
-<summary class="compact-row"><span class="compact-num">{{ finding.num }}</span><span class="compact-title-wrap"><span class="compact-title">{{ finding.title }}</span><span class="compact-found">{{ found_label(finding) }}</span></span><span class="compact-plain">{{ finding.plain.split(".")[0] }}.</span><span class="cost-chip compact-cost">Cost aproximativ ${{ "%.2f"|format(finding.cost_low_usd) }} - ${{ "%.2f"|format(finding.cost_high_usd) }}</span></summary>
+<summary class="compact-row"><span class="compact-num">{{ finding.num }}</span><span class="compact-title-wrap"><span class="compact-title">{{ finding.title }}</span><span class="compact-found">{{ found_label(finding) }}</span></span><span class="compact-plain">{{ first_sentence(finding.plain) }}</span><span class="cost-chip compact-cost">Cost aproximativ ${{ "%.2f"|format(finding.cost_low_usd) }} - ${{ "%.2f"|format(finding.cost_high_usd) }}</span></summary>
 <div class="finding-item sev-{{ sev_class }}{% if disp_entry or proof_ns.lines %} has-evidence{% endif %}">
 <div class="finding-num">{{ finding.num }}</div>
 <div>
@@ -978,7 +1007,7 @@ REPORT_TEMPLATE = """<!DOCTYPE html>
 {% if proof_by_check is defined and proof_by_check and check_name and proof_by_check.get(check_name) %}{% set proof_ns.lines = proof_by_check.get(check_name) %}{% elif finding.proof is defined and finding.proof %}{% set proof_ns.lines = finding.proof %}{% elif facts is defined and facts and facts.get("findings") and facts.get("findings") is iterable and facts.get("findings") is not string %}{% for fact_item in facts.get("findings") %}{% if fact_item is mapping and fact_item.get("proof") and (fact_item.get("check") == check_name or fact_item.get("check_name") == check_name or fact_item.get("name") == check_name) %}{% set proof_ns.lines = fact_item.get("proof") %}{% endif %}{% endfor %}{% endif %}
 {% if proof_ns.lines is string %}{% set proof_ns.lines = [proof_ns.lines] %}{% endif %}
 <details class="finding-compact" data-found-by="{{ finding.found_by or '' }}" id="finding-ro-{{ check_name if check_name else finding.num }}">
-<summary class="compact-row"><span class="compact-num">{{ finding.num }}</span><span class="compact-title-wrap"><span class="compact-title">{{ finding.title }}</span><span class="compact-found">{{ found_label(finding) }}</span></span><span class="compact-plain">{{ finding.plain.split(".")[0] }}.</span><span class="cost-chip compact-cost">Cost aproximativ ${{ "%.2f"|format(finding.cost_low_usd) }} - ${{ "%.2f"|format(finding.cost_high_usd) }}</span></summary>
+<summary class="compact-row"><span class="compact-num">{{ finding.num }}</span><span class="compact-title-wrap"><span class="compact-title">{{ finding.title }}</span><span class="compact-found">{{ found_label(finding) }}</span></span><span class="compact-plain">{{ first_sentence(finding.plain) }}</span><span class="cost-chip compact-cost">Cost aproximativ ${{ "%.2f"|format(finding.cost_low_usd) }} - ${{ "%.2f"|format(finding.cost_high_usd) }}</span></summary>
 <div class="finding-item sev-{{ sev_class }}{% if disp_entry or proof_ns.lines %} has-evidence{% endif %}">
 <div class="finding-num">{{ finding.num }}</div>
 <div>
@@ -2185,7 +2214,10 @@ def _build_context(result):
                     takes_list = []
                     for take_entry in lang_list:
                         if isinstance(take_entry, dict):
-                            takes_list.append({"check": str(take_entry.get("check", "") or ""), "why": str(take_entry.get("why", "") or "")})
+                            why_text = str(take_entry.get("why", "") or "")
+                            if lang_key == "ro":
+                                why_text = _fix_ro_pixel_shoes(why_text)
+                            takes_list.append({"check": str(take_entry.get("check", "") or ""), "why": why_text})
                     takes[lang_key] = takes_list
         elif isinstance(takes_raw, list):
             takes_list = []
@@ -2193,7 +2225,7 @@ def _build_context(result):
                 if isinstance(take_entry, dict):
                     takes_list.append({"check": str(take_entry.get("check", "") or ""), "why": str(take_entry.get("why", "") or "")})
             takes["en"] = takes_list
-            takes["ro"] = takes_list
+            takes["ro"] = [{"check": item.get("check", ""), "why": _fix_ro_pixel_shoes(item.get("why", ""))} for item in takes_list]
         site_profile_raw = result.get("site_profile")
         site_profile = {"type": "", "type_plain": "", "what_it_is": "", "visitor_goal": ""}
         if isinstance(site_profile_raw, dict):
@@ -2440,12 +2472,13 @@ def _build_context(result):
             "sources_total": sources_total,
             "not_checked_groups": not_checked_groups,
             "not_checked_total": not_checked_total,
+            "first_sentence": _first_sentence,
         }
         return context
     except Exception:
         empty_facts = {"visual": [], "not_checked": [], "recommendation": "", "repair_total_low_usd": 0.0, "repair_total_high_usd": 0.0, "rebuild_low_usd": 0.0, "rebuild_high_usd": 0.0, "checklist": [], "bot_wall": {"detected": False, "reason": ""}}
         empty_report = {"verdict": "", "findings": [], "whats_fine": [], "first_fix": "", "repair_or_rebuild": ""}
-        return {"result": {}, "audit_id": "", "url": "", "elapsed_seconds": 0.0, "ember_cost_usd": 0.0, "ember_calls": 0, "model": "", "step_measure": 0.0, "step_vision": 0.0, "step_report": 0.0, "step_verify": 0.0, "has_step_verify": False, "fix_code": {}, "verification": {}, "evidence": {}, "cards": {}, "cards_ro": {}, "translations_ro": {}, "translations": {}, "proof_by_check": {}, "proof": {}, "facts": empty_facts, "facts_json": "{}", "reports": {"en": empty_report, "ro": empty_report}, "checklist": [], "checklist_pass": 0, "checklist_checked": 0, "bot_wall": {"detected": False, "reason": ""}, "more_pages": {"links_found": 0, "pages": []}, "catalog": {"found": False, "platform": "", "products_read": 0, "truncated": False, "stats": {"not_purchasable": 0, "short": 0, "empty": 0}, "not_purchasable": 0, "short": 0, "empty": 0, "thin_or_empty": 0, "flag_counts": {"payment_request": 0, "test_or_placeholder": 0, "personal_or_order_data": 0, "serial_number": 0}, "not_goods_for_sale": 0, "flags": [], "batches": 0, "calls": 0}, "scoreboard": {"passed": 0, "checked": 0, "categories": []}, "checklist_groups": [], "shopper": {"ran": False, "goal": "", "reached_goal": False, "claimed_unverified": False, "evidence": "", "evidence_verified": False, "stuck_reason": "", "steps_taken": 0, "steps": []}, "browser_facts": {}, "browser": {}, "grade": {"grade": "", "tone": "good", "critical": 0, "important": 0, "minor": 0, "met": 0, "checked": 0, "not_checked": 0, "one_line": ""}, "takes": {"en": [], "ro": []}, "what_works": [], "site_profile": {"type": "", "type_plain": "", "what_it_is": "", "visitor_goal": ""}, "exploration": {"ledger": [], "withdrawn": [], "home": "", "pages_opened": 0}, "visitor_goal": "", "sources_ember": 0, "sources_code": 0, "sources_total": 0, "not_checked_groups": [], "not_checked_total": 0}
+        return {"result": {}, "audit_id": "", "url": "", "elapsed_seconds": 0.0, "ember_cost_usd": 0.0, "ember_calls": 0, "model": "", "step_measure": 0.0, "step_vision": 0.0, "step_report": 0.0, "step_verify": 0.0, "has_step_verify": False, "fix_code": {}, "verification": {}, "evidence": {}, "cards": {}, "cards_ro": {}, "translations_ro": {}, "translations": {}, "proof_by_check": {}, "proof": {}, "facts": empty_facts, "facts_json": "{}", "reports": {"en": empty_report, "ro": empty_report}, "checklist": [], "checklist_pass": 0, "checklist_checked": 0, "bot_wall": {"detected": False, "reason": ""}, "more_pages": {"links_found": 0, "pages": []}, "catalog": {"found": False, "platform": "", "products_read": 0, "truncated": False, "stats": {"not_purchasable": 0, "short": 0, "empty": 0}, "not_purchasable": 0, "short": 0, "empty": 0, "thin_or_empty": 0, "flag_counts": {"payment_request": 0, "test_or_placeholder": 0, "personal_or_order_data": 0, "serial_number": 0}, "not_goods_for_sale": 0, "flags": [], "batches": 0, "calls": 0}, "scoreboard": {"passed": 0, "checked": 0, "categories": []}, "checklist_groups": [], "shopper": {"ran": False, "goal": "", "reached_goal": False, "claimed_unverified": False, "evidence": "", "evidence_verified": False, "stuck_reason": "", "steps_taken": 0, "steps": []}, "browser_facts": {}, "browser": {}, "grade": {"grade": "", "tone": "good", "critical": 0, "important": 0, "minor": 0, "met": 0, "checked": 0, "not_checked": 0, "one_line": ""}, "takes": {"en": [], "ro": []}, "what_works": [], "site_profile": {"type": "", "type_plain": "", "what_it_is": "", "visitor_goal": ""}, "exploration": {"ledger": [], "withdrawn": [], "home": "", "pages_opened": 0}, "visitor_goal": "", "sources_ember": 0, "sources_code": 0, "sources_total": 0, "not_checked_groups": [], "not_checked_total": 0, "first_sentence": _first_sentence}
 
 
 @app.route("/")

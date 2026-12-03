@@ -246,6 +246,7 @@ def pick_top_takes(findings, with_photo, url, language, audit_id="", how_many=5)
         prompt_parts.append("Reply with only a JSON list of objects with \"number\" and \"why\".")
         prompt_parts.append("Use the 1-based number from the list for each finding you pick.")
         prompt_parts.append("Each \"why\" must be one plain sentence of at most 25 words, written in the requested language, saying what this costs the business.")
+        prompt_parts.append("Keep product names unchanged, especially Pixel, Meta Pixel, TikTok Pixel, Google Ads and Google Analytics. Never translate Pixel as pantofi or shoes.")
         prompt_parts.append("Do not add any other text outside the JSON list.")
         prompt = "\n".join(prompt_parts)
         purpose = "top_takes_" + language_text
