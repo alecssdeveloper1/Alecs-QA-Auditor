@@ -746,7 +746,7 @@ REPORT_TEMPLATE = """<!DOCTYPE html>
 <div class="sev-line"><span class="sev-line-main"><span class="sev-square"></span><span class="sev-word">{{ take_sev }}</span>{% if take_ns.finding.category %}<span class="finding-category">{{ take_ns.finding.category }}</span>{% endif %}</span><span class="sev-line-found">{{ found_label(take_ns.finding) }}</span></div>
 <h3 class="take-title">{{ take_ns.finding.title }}</h3>
 <p class="take-why">{{ take.why }}</p>
-<a class="full-detail-link" href="#finding-{{ take_ns.finding.check if take_ns.finding.check else take_ns.finding.num }}" onclick="openFinding(this)">Full detail</a>
+<a class="full-detail-link" href="#finding-{{ take_ns.finding.check if take_ns.finding.check else take_ns.finding.num }}" onclick="return openFinding(this)">Full detail</a>
 </div>
 <div class="take-evidence">
 {% if take_ns.ev and take_ns.ev.get("image") %}
@@ -774,7 +774,7 @@ REPORT_TEMPLATE = """<!DOCTYPE html>
 <div class="sev-line"><span class="sev-line-main"><span class="sev-square"></span><span class="sev-word">{{ take_sev }}</span>{% if take_ns.finding.category %}<span class="finding-category">{{ translations_ro.get(take_ns.finding.category, take_ns.finding.category) if translations_ro else take_ns.finding.category }}</span>{% endif %}</span><span class="sev-line-found">{{ found_label(take_ns.finding) }}</span></div>
 <h3 class="take-title">{{ take_ns.finding.title }}</h3>
 <p class="take-why">{{ take.why }}</p>
-<a class="full-detail-link" href="#finding-{{ take_ns.finding.check if take_ns.finding.check else take_ns.finding.num }}" onclick="openFinding(this)">Detaliu complet</a>
+<a class="full-detail-link" href="#finding-ro-{{ take_ns.finding.check if take_ns.finding.check else take_ns.finding.num }}" onclick="return openFinding(this)">Detaliu complet</a>
 </div>
 <div class="take-evidence">
 {% if take_ns.ev and take_ns.ev.get("image") %}
@@ -1360,13 +1360,17 @@ function toggleShowAll(btn) {
 }
 function openFinding(link) {
   var href = link.getAttribute("href") || "";
-  if (href.charAt(0) !== "#") { return; }
-  var id = href.slice(1);
-  var el = document.getElementById(id);
-  if (!el) {
-    var roEl = document.getElementById("finding-ro-" + id.replace("finding-", ""));
-    if (roEl) { el = roEl; } else { return; }
+  if (href.charAt(0) !== "#") { return false; }
+  var rawId = href.slice(1);
+  var checkId = rawId.replace(/^finding-ro-/, "").replace(/^finding-/, "");
+  var el = null;
+  if (currentLang === "ro") {
+    el = document.getElementById("finding-ro-" + checkId) || document.getElementById("finding-" + checkId);
+  } else {
+    el = document.getElementById("finding-" + checkId) || document.getElementById("finding-ro-" + checkId);
   }
+  if (!el) { el = document.getElementById(rawId); }
+  if (!el) { return false; }
   var node = el;
   while (node) {
     if (node.tagName === "DETAILS") { node.setAttribute("open", ""); }
@@ -1377,6 +1381,7 @@ function openFinding(link) {
     if (det) { det.setAttribute("open", ""); }
   }
   setTimeout(function() { el.scrollIntoView({behavior: "smooth", block: "start"}); }, 50);
+  return false;
 }
 function toggleDetails(d, body) {
   if (d.dataset.animating) { return; }
