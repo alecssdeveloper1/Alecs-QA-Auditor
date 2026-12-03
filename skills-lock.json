@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "dieter-rams-design": {
+      "commit": "0257c3f54142de948319b5c814b08a3de3e213d7",
+      "computedHash": "dc075a39d295f1b04f08aa22b81f440d2891ba176d3e3aed8978c904fe1d0fc6",
+      "skillPath": "SKILL.md",
+      "source": "FujiwaraChoki/dieter-rams-design",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
