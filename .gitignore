@@ -1,0 +1,15 @@
+.env
+__pycache__/
+*.pyc
+.venv/
+venv/
+runs/
+traces/
+_migrate_ro.py
+_fix_ro.py
+_scan_ro.py
+_translate_rest.py
+_translate_rest2.py
+_patch_final.py
+*.log
+.DS_Store
