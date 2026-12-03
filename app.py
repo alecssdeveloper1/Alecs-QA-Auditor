@@ -763,7 +763,7 @@ REPORT_TEMPLATE = """<!DOCTYPE html>
 </div>
 <div class="lang-ro" style="display:none;">
 <p class="chosen-line">Alese de Muse Ember dintre {{ reports.ro.findings|length }} constat&#259;ri</p>
-{% for take in takes.es %}
+{% for take in takes.ro %}
 {% set take_ns = namespace(finding=none, ev=none, card=none, proof=[]) %}
 {% for finding in reports.ro.findings %}{% if take.check and finding.check == take.check %}{% set take_ns.finding = finding %}{% set take_ns.ev = evidence.get(take.check) if evidence and take.check else none %}{% set take_ns.card = (cards_ro.get(take.check) if (cards_ro is defined and cards_ro and take.check and cards_ro.get(take.check) and cards_ro.get(take.check).get("image")) else (cards.get(take.check) if (cards is defined and cards and take.check) else none)) %}{% set take_ns.proof = proof_by_check.get(take.check, []) if proof_by_check and take.check else [] %}{% endif %}{% endfor %}
 {% if take_ns.finding %}
@@ -912,7 +912,7 @@ REPORT_TEMPLATE = """<!DOCTYPE html>
 {% set proof_ns = namespace(lines=[]) %}
 {% if proof_by_check is defined and proof_by_check and check_name and proof_by_check.get(check_name) %}{% set proof_ns.lines = proof_by_check.get(check_name) %}{% elif finding.proof is defined and finding.proof %}{% set proof_ns.lines = finding.proof %}{% elif facts is defined and facts and facts.get("findings") and facts.get("findings") is iterable and facts.get("findings") is not string %}{% for fact_item in facts.get("findings") %}{% if fact_item is mapping and fact_item.get("proof") and (fact_item.get("check") == check_name or fact_item.get("check_name") == check_name or fact_item.get("name") == check_name) %}{% set proof_ns.lines = fact_item.get("proof") %}{% endif %}{% endfor %}{% endif %}
 {% if proof_ns.lines is string %}{% set proof_ns.lines = [proof_ns.lines] %}{% endif %}
-<div class="finding-item sev-{{ sev_class }}{% if disp_entry or proof_ns.lines %} has-evidence{% endif %}" data-found-by="{{ finding.found_by or '' }}" id="finding-es-{{ check_name if check_name else finding.num }}">
+<div class="finding-item sev-{{ sev_class }}{% if disp_entry or proof_ns.lines %} has-evidence{% endif %}" data-found-by="{{ finding.found_by or '' }}" id="finding-ro-{{ check_name if check_name else finding.num }}">
 <div class="finding-num">{{ finding.num if finding.num is defined and finding.num else loop.index }}</div>
 <div>
 <div class="sev-line"><span class="sev-line-main"><span class="sev-square"></span><span class="sev-word">{{ sev_label }}</span>{% if finding.category %}<span class="finding-category">{{ translations_ro.get(finding.category, finding.category) if translations_ro else finding.category }}</span>{% endif %}</span><span class="sev-line-found">{{ found_label(finding) }}</span></div>
@@ -941,7 +941,7 @@ REPORT_TEMPLATE = """<!DOCTYPE html>
 {% set proof_ns = namespace(lines=[]) %}
 {% if proof_by_check is defined and proof_by_check and check_name and proof_by_check.get(check_name) %}{% set proof_ns.lines = proof_by_check.get(check_name) %}{% elif finding.proof is defined and finding.proof %}{% set proof_ns.lines = finding.proof %}{% elif facts is defined and facts and facts.get("findings") and facts.get("findings") is iterable and facts.get("findings") is not string %}{% for fact_item in facts.get("findings") %}{% if fact_item is mapping and fact_item.get("proof") and (fact_item.get("check") == check_name or fact_item.get("check_name") == check_name or fact_item.get("name") == check_name) %}{% set proof_ns.lines = fact_item.get("proof") %}{% endif %}{% endfor %}{% endif %}
 {% if proof_ns.lines is string %}{% set proof_ns.lines = [proof_ns.lines] %}{% endif %}
-<details class="finding-compact" data-found-by="{{ finding.found_by or '' }}" id="finding-es-{{ check_name if check_name else finding.num }}">
+<details class="finding-compact" data-found-by="{{ finding.found_by or '' }}" id="finding-ro-{{ check_name if check_name else finding.num }}">
 <summary class="compact-row"><span class="compact-num">{{ finding.num }}</span><span class="compact-title-wrap"><span class="compact-title">{{ finding.title }}</span><span class="compact-found">{{ found_label(finding) }}</span></span><span class="compact-plain">{{ finding.plain.split(".")[0] }}.</span><span class="cost-chip compact-cost">Costo aproximado ${{ "%.2f"|format(finding.cost_low_usd) }} - ${{ "%.2f"|format(finding.cost_high_usd) }}</span></summary>
 <div class="finding-item sev-{{ sev_class }}{% if disp_entry or proof_ns.lines %} has-evidence{% endif %}">
 <div class="finding-num">{{ finding.num }}</div>
@@ -977,7 +977,7 @@ REPORT_TEMPLATE = """<!DOCTYPE html>
 {% set proof_ns = namespace(lines=[]) %}
 {% if proof_by_check is defined and proof_by_check and check_name and proof_by_check.get(check_name) %}{% set proof_ns.lines = proof_by_check.get(check_name) %}{% elif finding.proof is defined and finding.proof %}{% set proof_ns.lines = finding.proof %}{% elif facts is defined and facts and facts.get("findings") and facts.get("findings") is iterable and facts.get("findings") is not string %}{% for fact_item in facts.get("findings") %}{% if fact_item is mapping and fact_item.get("proof") and (fact_item.get("check") == check_name or fact_item.get("check_name") == check_name or fact_item.get("name") == check_name) %}{% set proof_ns.lines = fact_item.get("proof") %}{% endif %}{% endfor %}{% endif %}
 {% if proof_ns.lines is string %}{% set proof_ns.lines = [proof_ns.lines] %}{% endif %}
-<details class="finding-compact" data-found-by="{{ finding.found_by or '' }}" id="finding-es-{{ check_name if check_name else finding.num }}">
+<details class="finding-compact" data-found-by="{{ finding.found_by or '' }}" id="finding-ro-{{ check_name if check_name else finding.num }}">
 <summary class="compact-row"><span class="compact-num">{{ finding.num }}</span><span class="compact-title-wrap"><span class="compact-title">{{ finding.title }}</span><span class="compact-found">{{ found_label(finding) }}</span></span><span class="compact-plain">{{ finding.plain.split(".")[0] }}.</span><span class="cost-chip compact-cost">Costo aproximado ${{ "%.2f"|format(finding.cost_low_usd) }} - ${{ "%.2f"|format(finding.cost_high_usd) }}</span></summary>
 <div class="finding-item sev-{{ sev_class }}{% if disp_entry or proof_ns.lines %} has-evidence{% endif %}">
 <div class="finding-num">{{ finding.num }}</div>
@@ -1364,8 +1364,8 @@ function openFinding(link) {
   var id = href.slice(1);
   var el = document.getElementById(id);
   if (!el) {
-    var esEl = document.getElementById("finding-es-" + id.replace("finding-", ""));
-    if (esEl) { el = esEl; } else { return; }
+    var roEl = document.getElementById("finding-ro-" + id.replace("finding-", ""));
+    if (roEl) { el = roEl; } else { return; }
   }
   var node = el;
   while (node) {
@@ -1548,8 +1548,8 @@ def _build_context(result):
         if not isinstance(en, dict):
             en = {}
         ro = reports.get("ro")
-        if not isinstance(es, dict):
-            es = {}
+        if not isinstance(ro, dict):
+            ro = {}
         step = result.get("step_seconds")
         if not isinstance(step, dict):
             step = {}
@@ -2260,7 +2260,7 @@ def _build_context(result):
                         fact_check = fact_entry.get("check") or fact_entry.get("check_name") or fact_entry.get("name") or fact_entry.get("id") or ""
                         if fact_check:
                             facts_source_map[str(fact_check)] = {"found_by": str(fact_entry.get("found_by", "") or "").strip().lower(), "found_how": str(fact_entry.get("found_how", "") or "")}
-            for report_obj in (en, es):
+            for report_obj in (en, ro):
                 for finding_obj in report_obj.get("findings", []):
                     if isinstance(finding_obj, dict):
                         fb = str(finding_obj.get("found_by", "") or "").strip().lower()
@@ -2450,6 +2450,30 @@ def audit():
             return render_template_string(START_TEMPLATE, error="Audit failed. Please try again.")
         except Exception:
             return make_response("Alecs QA Auditor", 500)
+
+
+@app.route("/view/<audit_id>")
+def view_saved_audit(audit_id):
+    try:
+        if not re.match(r"^[A-Za-z0-9_-]{8,}$", str(audit_id)):
+            return make_response("Not found", 404)
+        path = Path(str(RUNS_DIR)) / str(audit_id) / "result.json"
+        runs_resolved = Path(str(RUNS_DIR)).resolve()
+        path_resolved = path.resolve()
+        try:
+            path_resolved.relative_to(runs_resolved)
+        except Exception:
+            return make_response("Not found", 404)
+        if not path_resolved.is_file():
+            return make_response("Not found", 404)
+        with open(path_resolved, "r", encoding="utf-8") as handle:
+            result = json.load(handle)
+        if not isinstance(result, dict):
+            return make_response("Not found", 404)
+        context = _build_context(result)
+        return render_template_string(REPORT_TEMPLATE, **context)
+    except Exception:
+        return make_response("Not found", 404)
 
 
 @app.route("/shots/<audit_id>/<filename>")
