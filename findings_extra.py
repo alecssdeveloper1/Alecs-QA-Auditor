@@ -609,30 +609,39 @@ def _build_impl(facts):
                 if candidate:
                     dmarc_checked = candidate
                     break
-        dmarc_bad = dmarc_text in ("missing", "none") or dmarc_raw is False
+        dmarc_missing = dmarc_text in ("missing", "") or dmarc_raw is False
+        dmarc_monitor_only = dmarc_text == "none"
+        dmarc_bad = dmarc_missing or dmarc_monitor_only
         if spf is False or dmarc_bad:
             missing_parts = []
             proof = []
             if spf is False:
                 missing_parts.append("SPF is missing")
                 proof.append("sender identity check is missing")
-            if dmarc_bad:
+            if dmarc_missing:
                 missing_parts.append("DMARC is missing")
                 if dmarc_checked:
-                    proof.append("receiver rejection check is missing for " + dmarc_checked)
+                    proof.append("DMARC record is missing for " + dmarc_checked)
                 else:
-                    proof.append("receiver rejection check is missing")
+                    proof.append("DMARC record is missing")
+            elif dmarc_monitor_only:
+                missing_parts.append("DMARC is monitor-only (p=none) and does not reject fakes")
+                if dmarc_checked:
+                    proof.append("DMARC is present for " + dmarc_checked + " but policy is p=none (monitor only)")
+                else:
+                    proof.append("DMARC is present but policy is p=none (monitor only)")
+                proof.append("change p=none to p=quarantine or p=reject to block spoofed email")
             if len(missing_parts) == 2:
-                missing_text = "SPF is missing and DMARC is missing"
+                missing_text = missing_parts[0] + " and " + missing_parts[1]
             elif missing_parts:
                 missing_text = missing_parts[0]
             else:
-                missing_text = "the email checks are missing"
-            fact = "Email pretending to come from this domain can reach people's inboxes because nothing tells mail services to reject it, and " + missing_text + "."
-            measured = "email pretending to come from this domain can reach inboxes, " + missing_text.lower()
+                missing_text = "the email checks are incomplete"
+            fact = "Email pretending to come from this domain can still reach people's inboxes because " + missing_text + "."
+            measured = "email pretending to come from this domain can reach inboxes; " + missing_text.lower()
             add("email_authentication", "fail", measured, fact, "MEDIUM", proof=proof)
         elif spf is True and dmarc_raw is not None and dmarc_text not in ("", "missing", "none"):
-            add("email_authentication", "pass", "email sender and receiver checks are set up")
+            add("email_authentication", "pass", "email sender and receiver checks are set up (DMARC p=" + dmarc_text + ")")
         else:
             add("email_authentication", "not_checked", "")
 
