@@ -31,6 +31,13 @@
 
 ## Bug-uri deja rezolvate (istoric)
 
+### 2026-12-03 — Inspectat ca amestecat EN/RO
+
+- Cauză: `what_it_is` lipsea din `translations.ro` → fallback EN lângă „un magazin online”
+- Fix: `ro_or_blank()` ascunde descrierea EN în UI RO; `ro_lookup()` înlocuiește `visitor_goal` EN din texte measured
+- Viitoare audituri: `what_it_is` e în batch-ul de traducere
+- Timeout HTTP principal ridicat 15s → 25s (`checks_http`, `checks_seo`, `checks_trust`, `crawl`) pentru mai puține „Neverificat” pe site-uri lente
+
 ### 2026-12-03 — Detaliu complet mort
 
 - Cauză: link-ul RO ducea la finding EN (ascuns)

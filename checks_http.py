@@ -154,7 +154,7 @@ def run_http_checks(url):
         response = None
         fetch_error = None
         try:
-            response = safe_get(attempted_url, headers=headers, timeout=15, allow_redirects=True)
+            response = safe_get(attempted_url, headers=headers, timeout=25, allow_redirects=True)
         except BlockedAddress as exc:
             fetch_error = exc
             response = None
@@ -166,7 +166,7 @@ def run_http_checks(url):
                     urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
                 except Exception:
                     pass
-                response = safe_get(attempted_url, headers=headers, timeout=15, allow_redirects=True, verify=False)
+                response = safe_get(attempted_url, headers=headers, timeout=25, allow_redirects=True, verify=False)
                 fetch_error = None
             except Exception as exc2:
                 fetch_error = exc2
@@ -176,7 +176,7 @@ def run_http_checks(url):
             if attempted_url.lower().startswith("https://"):
                 http_url = "http://" + attempted_url[8:]
                 try:
-                    response = safe_get(http_url, headers=headers, timeout=15, allow_redirects=True)
+                    response = safe_get(http_url, headers=headers, timeout=25, allow_redirects=True)
                     attempted_url = http_url
                     fetch_error = None
                 except Exception as exc2:

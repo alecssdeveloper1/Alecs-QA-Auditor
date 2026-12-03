@@ -367,7 +367,7 @@ def crawl_site(url, out_dir, audit_id="", site_brief=""):
             site_brief_text = ""
         headers = {"User-Agent": _DESKTOP_UA, "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8", "Accept-Language": "en-US,en;q=0.9"}
         try:
-            response = safe_get(url, headers=headers, timeout=15, allow_redirects=True, verify=False)
+            response = safe_get(url, headers=headers, timeout=25, allow_redirects=True, verify=False)
         except BlockedAddress:
             return {"links_found": 0, "pages": [], "calls": 0, "estimated_cost_usd": 0.0, "error": "blocked: private or local address"}
         except Exception as exc:

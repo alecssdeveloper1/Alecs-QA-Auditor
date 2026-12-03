@@ -383,7 +383,7 @@ def run_seo_checks(url):
             response = safe_get(
                 normalized_url,
                 headers=headers,
-                timeout=15,
+                timeout=25,
                 allow_redirects=True,
                 verify=False,
             )

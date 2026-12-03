@@ -41,6 +41,55 @@ def _fix_ro_pixel_shoes(text):
     return value
 
 
+def _ro_lookup(text, translations_ro, site_profile=None):
+    try:
+        source = str(text or "")
+    except Exception:
+        return text
+    if source == "":
+        return source
+    out = source
+    try:
+        if isinstance(translations_ro, dict) and source in translations_ro:
+            candidate = translations_ro.get(source)
+            if isinstance(candidate, str) and candidate.strip() != "":
+                out = candidate
+    except Exception:
+        out = source
+    profile = site_profile if isinstance(site_profile, dict) else {}
+    for key in ("visitor_goal", "what_it_is", "type_plain"):
+        en_val = str(profile.get(key, "") or "")
+        if not en_val:
+            continue
+        ro_val = ""
+        try:
+            if isinstance(translations_ro, dict):
+                ro_val = str(translations_ro.get(en_val, "") or "")
+        except Exception:
+            ro_val = ""
+        if ro_val and ro_val != en_val and en_val in out:
+            out = out.replace(en_val, ro_val)
+    return _fix_ro_pixel_shoes(out)
+
+
+def _ro_or_blank(text, translations_ro):
+    try:
+        source = str(text or "")
+    except Exception:
+        return ""
+    if source == "":
+        return ""
+    if not isinstance(translations_ro, dict):
+        return ""
+    candidate = translations_ro.get(source)
+    if not isinstance(candidate, str):
+        return ""
+    candidate = candidate.strip()
+    if candidate == "" or candidate == source:
+        return ""
+    return candidate
+
+
 @app.before_request
 def _check_host_and_origin():
     try:
@@ -698,7 +747,8 @@ REPORT_TEMPLATE = """<!DOCTYPE html>
 {% if grade.grade %}<span class="grade-stamp tone-{{ grade.tone }}"><span class="lang-en">{{ stamp_en }}</span><span class="lang-ro" style="display:none;">{{ stamp_ro }}</span></span>{% endif %}
 <div class="lang-en"><h2 class="grade-headline">{{ reports.en.verdict }}</h2></div>
 <div class="lang-ro" style="display:none;"><h2 class="grade-headline">{{ reports.ro.verdict }}</h2></div>
-{% if site_profile and (site_profile.get("type_plain") or site_profile.get("what_it_is")) %}<p class="inspected-line"><span class="lang-en">Inspected as:</span><span class="lang-ro" style="display:none;">Inspectat ca:</span> {% if site_profile.get("type_plain") %}<span class="lang-en">{{ site_profile.get("type_plain") }}</span><span class="lang-ro" style="display:none;">{{ translations_ro.get(site_profile.get("type_plain"), site_profile.get("type_plain")) if translations_ro else site_profile.get("type_plain") }}</span>{% endif %}{% if site_profile.get("what_it_is") %} <span class="inspected-what"><span class="lang-en">{{ site_profile.get("what_it_is") }}</span><span class="lang-ro" style="display:none;">{{ translations_ro.get(site_profile.get("what_it_is"), site_profile.get("what_it_is")) if translations_ro else site_profile.get("what_it_is") }}</span></span>{% endif %}</p>{% endif %}
+{% if site_profile and (site_profile.get("type_plain") or site_profile.get("what_it_is")) %}{% set type_en = site_profile.get("type_plain") or "" %}{% set type_ro = translations_ro.get(type_en, type_en) if (translations_ro and type_en) else type_en %}{% set what_en = site_profile.get("what_it_is") or "" %}{% set what_ro = ro_or_blank(what_en, translations_ro) %}
+<p class="inspected-line"><span class="lang-en">Inspected as:</span><span class="lang-ro" style="display:none;">Inspectat ca:</span>{% if type_en %} <span class="lang-en">{{ type_en }}</span><span class="lang-ro" style="display:none;">{{ type_ro }}</span>{% endif %}{% if what_en %} <span class="inspected-what"><span class="lang-en">{{ what_en }}</span>{% if what_ro %}<span class="lang-ro" style="display:none;">{{ what_ro }}</span>{% endif %}</span>{% endif %}</p>{% endif %}
 <div class="grade-figures">
 <div class="grade-figure"><div class="grade-figure-num{% if grade.critical > 0 %} grade-critical-num{% endif %}">{{ grade.critical }}</div><div class="grade-figure-label"><span class="lang-en">{{ "critical problem" if grade.critical == 1 else "critical problems" }}</span><span class="lang-ro" style="display:none;">{% if grade.critical == 1 %}problem&#259; critic&#259;{% else %}probleme critice{% endif %}</span></div></div>
 <div class="grade-figure"><div class="grade-figure-num">{{ grade.important }}</div><div class="grade-figure-label"><span class="lang-en">{{ "important problem" if grade.important == 1 else "important problems" }}</span><span class="lang-ro" style="display:none;">{% if grade.important == 1 %}problem&#259; important&#259;{% else %}probleme importante{% endif %}</span></div></div>
@@ -1222,7 +1272,7 @@ REPORT_TEMPLATE = """<!DOCTYPE html>
 <summary class="checklist-cat-row"><span class="checklist-cat-name"><span class="lang-en">{{ group.category }}</span><span class="lang-ro" style="display:none;">{{ translations_ro.get(group.category, group.category) if translations_ro else group.category }}</span></span><span class="checklist-strip">{% for checklist_entry in group.entries %}{% if checklist_entry.get("status") == "pass" %}<span class="sq sq-pass"></span>{% elif checklist_entry.get("status") == "fail" %}<span class="sq sq-fail"></span>{% else %}<span class="sq sq-notchecked"></span>{% endif %}{% endfor %}</span><span class="checklist-cat-count"><span class="lang-en">{{ group.passed }} of {{ group.checked }}</span><span class="lang-ro" style="display:none;">{{ group.passed }} de {{ group.checked }}</span></span></summary>
 <div class="checklist-cat-body">
 {% for checklist_entry in group.entries %}
-<div class="req-row"><div class="req-main">{% if checklist_entry.get("status") == "pass" %}<span class="req-mark req-mark-pass">&#10003;</span>{% elif checklist_entry.get("status") == "fail" %}<span class="req-mark req-mark-fail">&#10007;</span>{% else %}<span class="req-mark req-mark-notchecked">&#9675;</span>{% endif %}<span class="req-label"><span class="lang-en">{{ checklist_entry.get("label", "") }}</span><span class="lang-ro" style="display:none;">{{ translations_ro.get(checklist_entry.get("label", ""), checklist_entry.get("label", "")) if translations_ro else checklist_entry.get("label", "") }}</span></span></div>{% if checklist_entry.get("measured") %}<p class="req-measured"><span class="lang-en">{{ checklist_entry.get("measured", "") }}</span><span class="lang-ro" style="display:none;">{{ translations_ro.get(checklist_entry.get("measured", ""), checklist_entry.get("measured", "")) if translations_ro else checklist_entry.get("measured", "") }}</span></p>{% endif %}</div>
+<div class="req-row"><div class="req-main">{% if checklist_entry.get("status") == "pass" %}<span class="req-mark req-mark-pass">&#10003;</span>{% elif checklist_entry.get("status") == "fail" %}<span class="req-mark req-mark-fail">&#10007;</span>{% else %}<span class="req-mark req-mark-notchecked">&#9675;</span>{% endif %}<span class="req-label"><span class="lang-en">{{ checklist_entry.get("label", "") }}</span><span class="lang-ro" style="display:none;">{{ translations_ro.get(checklist_entry.get("label", ""), checklist_entry.get("label", "")) if translations_ro else checklist_entry.get("label", "") }}</span></span></div>{% if checklist_entry.get("measured") %}<p class="req-measured"><span class="lang-en">{{ checklist_entry.get("measured", "") }}</span><span class="lang-ro" style="display:none;">{{ ro_lookup(checklist_entry.get("measured", ""), translations_ro, site_profile) }}</span></p>{% endif %}</div>
 {% endfor %}
 </div>
 </details>
@@ -2473,12 +2523,14 @@ def _build_context(result):
             "not_checked_groups": not_checked_groups,
             "not_checked_total": not_checked_total,
             "first_sentence": _first_sentence,
+            "ro_lookup": _ro_lookup,
+            "ro_or_blank": _ro_or_blank,
         }
         return context
     except Exception:
         empty_facts = {"visual": [], "not_checked": [], "recommendation": "", "repair_total_low_usd": 0.0, "repair_total_high_usd": 0.0, "rebuild_low_usd": 0.0, "rebuild_high_usd": 0.0, "checklist": [], "bot_wall": {"detected": False, "reason": ""}}
         empty_report = {"verdict": "", "findings": [], "whats_fine": [], "first_fix": "", "repair_or_rebuild": ""}
-        return {"result": {}, "audit_id": "", "url": "", "elapsed_seconds": 0.0, "ember_cost_usd": 0.0, "ember_calls": 0, "model": "", "step_measure": 0.0, "step_vision": 0.0, "step_report": 0.0, "step_verify": 0.0, "has_step_verify": False, "fix_code": {}, "verification": {}, "evidence": {}, "cards": {}, "cards_ro": {}, "translations_ro": {}, "translations": {}, "proof_by_check": {}, "proof": {}, "facts": empty_facts, "facts_json": "{}", "reports": {"en": empty_report, "ro": empty_report}, "checklist": [], "checklist_pass": 0, "checklist_checked": 0, "bot_wall": {"detected": False, "reason": ""}, "more_pages": {"links_found": 0, "pages": []}, "catalog": {"found": False, "platform": "", "products_read": 0, "truncated": False, "stats": {"not_purchasable": 0, "short": 0, "empty": 0}, "not_purchasable": 0, "short": 0, "empty": 0, "thin_or_empty": 0, "flag_counts": {"payment_request": 0, "test_or_placeholder": 0, "personal_or_order_data": 0, "serial_number": 0}, "not_goods_for_sale": 0, "flags": [], "batches": 0, "calls": 0}, "scoreboard": {"passed": 0, "checked": 0, "categories": []}, "checklist_groups": [], "shopper": {"ran": False, "goal": "", "reached_goal": False, "claimed_unverified": False, "evidence": "", "evidence_verified": False, "stuck_reason": "", "steps_taken": 0, "steps": []}, "browser_facts": {}, "browser": {}, "grade": {"grade": "", "tone": "good", "critical": 0, "important": 0, "minor": 0, "met": 0, "checked": 0, "not_checked": 0, "one_line": ""}, "takes": {"en": [], "ro": []}, "what_works": [], "site_profile": {"type": "", "type_plain": "", "what_it_is": "", "visitor_goal": ""}, "exploration": {"ledger": [], "withdrawn": [], "home": "", "pages_opened": 0}, "visitor_goal": "", "sources_ember": 0, "sources_code": 0, "sources_total": 0, "not_checked_groups": [], "not_checked_total": 0, "first_sentence": _first_sentence}
+        return {"result": {}, "audit_id": "", "url": "", "elapsed_seconds": 0.0, "ember_cost_usd": 0.0, "ember_calls": 0, "model": "", "step_measure": 0.0, "step_vision": 0.0, "step_report": 0.0, "step_verify": 0.0, "has_step_verify": False, "fix_code": {}, "verification": {}, "evidence": {}, "cards": {}, "cards_ro": {}, "translations_ro": {}, "translations": {}, "proof_by_check": {}, "proof": {}, "facts": empty_facts, "facts_json": "{}", "reports": {"en": empty_report, "ro": empty_report}, "checklist": [], "checklist_pass": 0, "checklist_checked": 0, "bot_wall": {"detected": False, "reason": ""}, "more_pages": {"links_found": 0, "pages": []}, "catalog": {"found": False, "platform": "", "products_read": 0, "truncated": False, "stats": {"not_purchasable": 0, "short": 0, "empty": 0}, "not_purchasable": 0, "short": 0, "empty": 0, "thin_or_empty": 0, "flag_counts": {"payment_request": 0, "test_or_placeholder": 0, "personal_or_order_data": 0, "serial_number": 0}, "not_goods_for_sale": 0, "flags": [], "batches": 0, "calls": 0}, "scoreboard": {"passed": 0, "checked": 0, "categories": []}, "checklist_groups": [], "shopper": {"ran": False, "goal": "", "reached_goal": False, "claimed_unverified": False, "evidence": "", "evidence_verified": False, "stuck_reason": "", "steps_taken": 0, "steps": []}, "browser_facts": {}, "browser": {}, "grade": {"grade": "", "tone": "good", "critical": 0, "important": 0, "minor": 0, "met": 0, "checked": 0, "not_checked": 0, "one_line": ""}, "takes": {"en": [], "ro": []}, "what_works": [], "site_profile": {"type": "", "type_plain": "", "what_it_is": "", "visitor_goal": ""}, "exploration": {"ledger": [], "withdrawn": [], "home": "", "pages_opened": 0}, "visitor_goal": "", "sources_ember": 0, "sources_code": 0, "sources_total": 0, "not_checked_groups": [], "not_checked_total": 0, "first_sentence": _first_sentence, "ro_lookup": _ro_lookup, "ro_or_blank": _ro_or_blank}
 
 
 @app.route("/")
