@@ -13,3 +13,10 @@ _translate_rest2.py
 _patch_final.py
 *.log
 .DS_Store
+
+_debug*.py
+_fix_*.py
+_test_*.py
+_patch_*.py
+_migrate*.py
+
