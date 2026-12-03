@@ -35,6 +35,13 @@
 
 ## Bug-uri deja rezolvate (istoric)
 
+### 2026-12-03 — False positive: politica de confidențialitate „neterminată”
+
+- Cauză: review-ul citea tot HTML-ul paginii (header Woodmart + meniu mobil) și trata chrome ca text de politică (`ADD ANYTHING HERE…`, `Constructor antet…`)
+- Politica reală din `<main>` e OK; placeholder-ele sunt în header/meniu
+- Fix: `_extract_privacy_body_html` + filtrare quote chrome; `looks_unfinished` doar dacă rămân probleme din corpul politicii
+- Finding-ul separat `content_placeholders` pentru meniul mobil rămâne valid
+
 ### 2026-12-03 — Neverificat: entități HTML + timeout-uri urâte
 
 - Cauză: entități HTML în expresii Jinja pentru „cerință” → autoescape → text literal pe ecran
