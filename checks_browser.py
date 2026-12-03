@@ -43,8 +43,8 @@ _METRICS_JS = r"""
   }
   var consentBannerFound = false;
   try {
-    var consentWords = /cookie|consent|galletas|consentimiento/;
-    var controlWords = /accept|reject|decline|agree|aceptar|rechazar|permitir|allow|denegar|guardar|save|continue|continuar/;
+    var consentWords = /cookie|consent|galletas|consentimiento|cookies|consimtamant|consimțământ|confidentialitate|confidențialitate|gdpr|preferinte|preferințe/;
+    var controlWords = /accept|reject|decline|agree|aceptar|rechazar|permitir|allow|denegar|guardar|save|continue|continuar|accepta|acceptă|refuz|resping|dezacord|permite|salveaza|salvează|continua|continuă|sunt de acord|de acord/;
     var all = document.querySelectorAll("body *");
     for (var i = 0; i < all.length; i++) {
       var el = all[i];
@@ -152,15 +152,43 @@ _METRICS_JS = r"""
     }
   } catch (e) {}
   var privacyLink = "";
+  var contactSignals = [];
   try {
+    var privacyRe = /privacy|privacidad|confidentialitate|confidențialitate|confidential|gdpr|politica de confidentialitate|politica de confidențialitate|politica\-confidentialitate|politica\-confidențialitate|data\-protection|protectia datelor|protecția datelor/;
+    var contactTextRe = /contact|contacto|contacto|contacteaza|contactează|contactati|contactați|whatsapp|telefon|email|e\-mail|scrie\-ne|suna\-ne|sună\-ne|suport|support|helpdesk|ajutor/;
     var links = document.querySelectorAll("a[href]");
     for (var k = 0; k < links.length; k++) {
       var a = links[k];
       var atxt = ownText(a).toLowerCase();
       var ahref = (a.href || "").toLowerCase();
-      if (atxt.indexOf("privacy") !== -1 || atxt.indexOf("privacidad") !== -1 || ahref.indexOf("privacy") !== -1 || ahref.indexOf("privacidad") !== -1) {
+      var alabel = ((a.getAttribute("aria-label") || "") + " " + (a.getAttribute("title") || "")).toLowerCase();
+      var combined = atxt + " " + ahref + " " + alabel;
+      if (!privacyLink && privacyRe.test(combined)) {
         privacyLink = a.href || "";
-        break;
+      }
+      if (ahref.indexOf("tel:") === 0) {
+        if (contactSignals.indexOf("phone link") === -1) contactSignals.push("phone link");
+      }
+      if (ahref.indexOf("mailto:") === 0) {
+        if (contactSignals.indexOf("email link") === -1) contactSignals.push("email link");
+      }
+      if (ahref.indexOf("wa.me") !== -1 || ahref.indexOf("api.whatsapp.com") !== -1 || ahref.indexOf("whatsapp") !== -1 || atxt.indexOf("whatsapp") !== -1) {
+        if (contactSignals.indexOf("whatsapp link") === -1) contactSignals.push("whatsapp link");
+      }
+      if (contactTextRe.test(combined)) {
+        var signal = "contact link";
+        if (contactSignals.indexOf(signal) === -1) contactSignals.push(signal);
+      }
+    }
+    var buttons = document.querySelectorAll("button, [role='button'], input[type='button'], input[type='submit']");
+    for (var b = 0; b < buttons.length; b++) {
+      var btn = buttons[b];
+      var btxt = (ownText(btn) + " " + (btn.getAttribute("aria-label") || "") + " " + (btn.getAttribute("title") || "") + " " + (btn.getAttribute("onclick") || "")).toLowerCase();
+      if (btxt.indexOf("whatsapp") !== -1 || btxt.indexOf("wa.me") !== -1) {
+        if (contactSignals.indexOf("whatsapp link") === -1) contactSignals.push("whatsapp link");
+      }
+      if (contactTextRe.test(btxt)) {
+        if (contactSignals.indexOf("contact control") === -1) contactSignals.push("contact control");
       }
     }
   } catch (e) {}
@@ -365,6 +393,7 @@ _METRICS_JS = r"""
     page_text: pageTextOut,
     page_text_cut: pageTextCut,
     privacy_link: privacyLink,
+    contact_signals: contactSignals,
     zoom_disabled: zoomDisabled,
     phones_not_tappable: phonesNotTappable,
     low_contrast_texts: lowContrastTexts,
@@ -425,6 +454,7 @@ def _empty_result(message):
             "page_text": "",
             "page_text_cut": False,
             "privacy_link": "",
+            "contact_signals": [],
             "zoom_disabled": False,
             "phones_not_tappable": 0,
             "low_contrast_texts": 0,
@@ -454,6 +484,7 @@ def _empty_result(message):
             "page_text": "",
             "page_text_cut": False,
             "privacy_link": "",
+            "contact_signals": [],
             "zoom_disabled": False,
             "phones_not_tappable": 0,
             "low_contrast_texts": 0,
@@ -774,6 +805,16 @@ async def _collect_desktop(normalized_url):
                     privacy_link = str(data.get("privacy_link") or "")
                 except Exception:
                     privacy_link = ""
+                contact_signals = []
+                try:
+                    raw_signals = data.get("contact_signals")
+                    if isinstance(raw_signals, list):
+                        for item in raw_signals:
+                            text = str(item or "").strip()
+                            if text and text not in contact_signals:
+                                contact_signals.append(text)
+                except Exception:
+                    contact_signals = []
                 try:
                     zoom_value = bool(data.get("zoom_disabled"))
                 except Exception:
@@ -802,6 +843,7 @@ async def _collect_desktop(normalized_url):
                     "page_text": page_text,
                     "page_text_cut": bool(page_text_cut),
                     "privacy_link": privacy_link,
+                    "contact_signals": contact_signals,
                     "zoom_disabled": zoom_value,
                     "phones_not_tappable": _as_int("phones_not_tappable"),
                     "low_contrast_texts": _as_int("low_contrast_texts"),
@@ -978,6 +1020,10 @@ async def _collect(normalized_url):
         desktop_result["low_contrast_texts"] = 0
     if "page_text_cut" not in desktop_result:
         desktop_result["page_text_cut"] = False
+    if "contact_signals" not in desktop_result or not isinstance(desktop_result.get("contact_signals"), list):
+        desktop_result["contact_signals"] = []
+    if "privacy_link" not in desktop_result:
+        desktop_result["privacy_link"] = ""
     return desktop_result
 
 

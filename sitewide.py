@@ -1319,16 +1319,27 @@ def _impl(url, max_pages, time_budget):
             copier = bool("httrack" in low_raw or "mirrored from" in low_raw)
             hosts = []
             seen_h = set()
-            allowed_labels = ("staging", "stage", "dev", "test", "local", "localhost")
+            # Match staging-like SUBDOMAIN labels only (not public TLDs like .dev)
+            allowed_labels = ("staging", "stage", "dev", "test", "local", "localhost", "uat", "qa", "sandbox")
+            public_docs_hosts = {
+                "react.dev", "vuejs.org", "angular.io", "nextjs.org", "nodejs.org",
+                "developer.mozilla.org", "docs.github.com", "github.com", "gitlab.com",
+                "stackoverflow.com", "npmjs.com", "unpkg.com", "cdn.jsdelivr.net",
+                "fonts.googleapis.com", "fonts.gstatic.com", "www.w3.org", "schema.org",
+            }
             try:
                 for m in re.finditer(r"(?:https?://|//)([A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*)", raw_first):
                     h = m.group(1).lower().strip(".-")
                     if not h:
                         continue
+                    if h in public_docs_hosts or any(h.endswith("." + d) for d in public_docs_hosts):
+                        continue
                     if "." not in h and h != "localhost":
                         continue
                     labels = h.split(".")
-                    if any(lab in allowed_labels for lab in labels):
+                    # Exclude the TLD so react.dev is not treated as staging
+                    non_tld_labels = labels[:-1] if len(labels) > 1 else labels
+                    if any(lab in allowed_labels for lab in non_tld_labels):
                         if h not in seen_h and len(hosts) < 5:
                             seen_h.add(h)
                             hosts.append(h)

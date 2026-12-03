@@ -488,6 +488,29 @@ def run_audit(url, pagespeed_timeout=20):
         _quote_path = _http_result.get("quote_path")
         if _quote_path is None:
             _quote_path = {"error": "not available"}
+        # Enrich contact detection from the rendered page (needed for JS footers / Romanian sites)
+        try:
+            if isinstance(_quote_path, dict) and _quote_path.get("error") is None and isinstance(_browser_result, dict):
+                _signals = _quote_path.get("signals")
+                if not isinstance(_signals, list):
+                    _signals = []
+                _browser_signals = _browser_result.get("contact_signals")
+                if isinstance(_browser_signals, list):
+                    for _sig in _browser_signals:
+                        _sig_text = str(_sig or "").strip()
+                        if _sig_text and _sig_text not in _signals:
+                            _signals.append(_sig_text)
+                _plink = str(_browser_result.get("privacy_link") or "").strip()
+                if _plink and "privacy link" not in _signals:
+                    # privacy is separate; contact only
+                    pass
+                _quote_path = {
+                    "found": bool(_signals),
+                    "signals": _signals,
+                    "error": _quote_path.get("error"),
+                }
+        except Exception:
+            pass
         try:
             _checked_at = datetime.now().astimezone().isoformat()
         except Exception:

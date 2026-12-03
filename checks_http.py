@@ -8,7 +8,13 @@ import urllib3
 from netguard import BlockedAddress, safe_get, safe_head
 
 _USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
-_CONTACT_WORDS = ["quote", "book", "appointment", "contact", "schedule", "estimate", "cotizacion", "reserva", "contacto", "cita", "presupuesto"]
+_CONTACT_WORDS = [
+    "quote", "book", "appointment", "contact", "schedule", "estimate",
+    "cotizacion", "reserva", "contacto", "cita", "presupuesto",
+    "contacteaza", "contactează", "contactati", "contactați", "contacte",
+    "whatsapp", "telefon", "email", "e-mail", "suport", "support",
+    "scrie-ne", "suna-ne", "sună-ne", "ajutor", "helpdesk", "programare",
+]
 
 
 class _PageParser(html.parser.HTMLParser):
@@ -224,7 +230,12 @@ def run_http_checks(url):
                 signals.append("email link")
             if any("/cdn-cgi/l/email-protection" in h for h in hrefs):
                 signals.append("email link (hidden from robots by a protection service)")
-            if any("wa.me" in h or "whatsapp" in h or "wa.me" in h.lower() or "whatsapp" in h.lower() for h in hrefs):
+            if any(
+                ("wa.me" in h.lower())
+                or ("api.whatsapp.com" in h.lower())
+                or ("whatsapp" in h.lower())
+                for h in hrefs
+            ):
                 signals.append("whatsapp link")
             if parser.has_form_with_field:
                 signals.append("form")
@@ -232,8 +243,18 @@ def run_http_checks(url):
                 href_text = str(href) if href is not None else ""
                 visible = str(text) if text is not None else ""
                 combined = (visible + " " + href_text).lower()
+                # Normalize Romanian diacritics for matching
+                combined_ascii = (
+                    combined.replace("ă", "a").replace("â", "a").replace("î", "i")
+                    .replace("ș", "s").replace("ş", "s").replace("ț", "t").replace("ţ", "t")
+                )
                 for word in _CONTACT_WORDS:
-                    if word in combined:
+                    word_l = str(word).lower()
+                    word_ascii = (
+                        word_l.replace("ă", "a").replace("â", "a").replace("î", "i")
+                        .replace("ș", "s").replace("ş", "s").replace("ț", "t").replace("ţ", "t")
+                    )
+                    if word_l in combined or word_ascii in combined_ascii:
                         signal = "contact link: " + word
                         if signal not in signals:
                             signals.append(signal)

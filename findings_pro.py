@@ -393,7 +393,11 @@ def _eval_dead_cta(facts):
     if n == 0:
         return _ok("all main buttons lead somewhere")
     measured = str(n) + " main buttons lead nowhere"
-    keywords = ("quote", "contact", "book", "call", "cotizar", "contacto", "reservar")
+    keywords = (
+        "quote", "contact", "book", "call", "cotizar", "contacto", "reservar",
+        "contacteaza", "contactează", "contactati", "contactați", "whatsapp",
+        "telefon", "programare", "suport",
+    )
     high = False
     for item in dead:
         if isinstance(item, dict):
