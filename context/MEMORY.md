@@ -12,6 +12,10 @@
 2. Commit + push pe `main` (GitHub) imediat după modificări
 3. Nu lăsa schimbări netrimise pe remote
 
+## Skills locale
+
+- `.agents/skills/dieter-rams-design` — principii Dieter Rams pentru UI/design („Less, but better”); instalat 2026-12-03 din `FujiwaraChoki/dieter-rams-design`
+
 ## Stack
 
 - Python + Flask (`app.py`), Playwright Chromium, Muse Ember (API key)
