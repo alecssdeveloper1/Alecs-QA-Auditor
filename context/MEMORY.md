@@ -22,6 +22,7 @@
 - Pipeline: measure → vision → report → translate RO → priority takes
 - Rezultate: `runs/<audit_id>/result.json` + screenshots
 - Reafișare raport fără re-audit: `/view/<audit_id>`
+- Export client: `/export/<audit_id>.pdf?lang=ro|en` și `/export/<audit_id>.docx?lang=ro|en` (butoane pe raport; PDF via Playwright print full HTML expanded; Word via `python-docx` cu findings, dovezi, checklist, shopper, screenshots)
 
 ## Convenții RO importante
 

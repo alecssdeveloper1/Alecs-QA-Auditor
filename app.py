@@ -6,6 +6,12 @@ from pathlib import Path
 import flask
 from flask import Flask, make_response, render_template_string, request, send_from_directory
 
+from export_report import (
+    build_export_html,
+    export_filename,
+    generate_docx_bytes,
+    generate_pdf_bytes,
+)
 from pipeline import RUNS_DIR, run_audit
 from url_guard import check_url
 
@@ -184,6 +190,10 @@ p, li { max-width: 75ch; }
 .lang-switch button { background: transparent; border: 0; border-radius: 0; padding: 0 0 4px; color: #6b675c; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; letter-spacing: 2px; text-transform: uppercase; cursor: pointer; }
 .lang-switch button:hover { color: #b91c1c; }
 .lang-switch button.active { color: #171713; border-bottom: 2px solid #b91c1c; }
+.export-bar { display: flex; flex-wrap: wrap; gap: 18px; align-items: center; margin: 18px 0 0; }
+.export-bar a { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; text-decoration: underline; text-underline-offset: 3px; color: #171713; }
+.export-bar a:hover { color: #b91c1c; }
+.export-bar .export-note { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; color: #6b675c; letter-spacing: 0.5px; }
 .source-switch { display: flex; gap: 28px; margin: 18px 0 8px; flex-wrap: wrap; }
 .source-switch button { background: transparent; border: 0; border-radius: 0; padding: 0 0 4px; color: #6b675c; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; letter-spacing: 2px; text-transform: uppercase; cursor: pointer; white-space: nowrap; min-height: 40px; display: inline-flex; align-items: center; }
 .source-switch button span { white-space: nowrap; }
@@ -756,10 +766,19 @@ REPORT_TEMPLATE = """<!DOCTYPE html>
 {% if bot_wall_info.get("reason") %}<p class="bot-wall-reason"><span class="lang-en">{{ bot_wall_info.get("reason") }}</span><span class="lang-ro" style="display:none;">{{ translations_ro.get(bot_wall_info.get("reason"), bot_wall_info.get("reason")) if translations_ro else bot_wall_info.get("reason") }}</span></p>{% endif %}
 </div>
 {% endif %}
-<div class="lang-switch">
+<div class="lang-switch export-hide">
 <button type="button" id="btn-en" class="active" onclick="showLang('en')">English</button>
 <button type="button" id="btn-ro" onclick="showLang('ro')">Rom&#226;n&#259;</button>
 </div>
+{% if audit_id %}
+<div class="export-bar export-hide">
+<a href="/export/{{ audit_id }}.pdf?lang=ro"><span class="lang-en">Download PDF (RO)</span><span class="lang-ro" style="display:none;">Descarcă PDF (RO)</span></a>
+<a href="/export/{{ audit_id }}.pdf?lang=en"><span class="lang-en">Download PDF (EN)</span><span class="lang-ro" style="display:none;">Descarcă PDF (EN)</span></a>
+<a href="/export/{{ audit_id }}.docx?lang=ro"><span class="lang-en">Download Word (RO)</span><span class="lang-ro" style="display:none;">Descarcă Word (RO)</span></a>
+<a href="/export/{{ audit_id }}.docx?lang=en"><span class="lang-en">Download Word (EN)</span><span class="lang-ro" style="display:none;">Descarcă Word (EN)</span></a>
+<span class="export-note"><span class="lang-en">Full report: all findings, evidence, checklist</span><span class="lang-ro" style="display:none;">Raport complet: toate constatările, dovezile, checklist</span></span>
+</div>
+{% endif %}
 <section class="grade-section">
 <div class="section-label"><span class="lang-en">At a glance</span><span class="lang-ro" style="display:none;">Pe scurt</span></div>
 <div class="grade-block tone-{{ grade.tone }}">
@@ -1403,12 +1422,31 @@ document.addEventListener("error", function(e) {
   var target = e.target;
   if (target && target.tagName === "IMG") { hideBrokenFrame(target); }
 }, true);
+function prepareFullExport(lang) {
+  try {
+    if (lang === "ro" || lang === "en") { showLang(lang); }
+    if (typeof showSource === "function") { showSource("all"); }
+    var details = document.querySelectorAll("details");
+    for (var i = 0; i < details.length; i++) { details[i].setAttribute("open", ""); }
+    var extras = document.querySelectorAll(".showall-extra");
+    for (var j = 0; j < extras.length; j++) { extras[j].style.display = "block"; }
+    var btns = document.querySelectorAll(".show-all-btn");
+    for (var b = 0; b < btns.length; b++) { try { setShowAllText(btns[b], true); } catch (e1) {} }
+    document.body.classList.add("export-mode");
+  } catch (e2) {}
+}
 window.addEventListener("load", function() {
   var imgs = document.querySelectorAll("img");
   for (var k = 0; k < imgs.length; k++) {
     if (imgs[k].id !== "lightbox-img" && imgs[k].complete && imgs[k].naturalWidth === 0 && imgs[k].src) { hideBrokenFrame(imgs[k]); }
   }
   renderDate();
+  try {
+    var params = new URLSearchParams(window.location.search || "");
+    if (params.get("export") === "1") {
+      prepareFullExport(params.get("lang") || "ro");
+    }
+  } catch (e3) {}
 });
 function showLang(lang) {
   currentLang = lang;
@@ -2603,22 +2641,9 @@ def audit():
 @app.route("/view/<audit_id>")
 def view_saved_audit(audit_id):
     try:
-        if not re.match(r"^[A-Za-z0-9_-]{8,}$", str(audit_id)):
+        context = _load_saved_context(audit_id)
+        if not context:
             return make_response("Not found", 404)
-        path = Path(str(RUNS_DIR)) / str(audit_id) / "result.json"
-        runs_resolved = Path(str(RUNS_DIR)).resolve()
-        path_resolved = path.resolve()
-        try:
-            path_resolved.relative_to(runs_resolved)
-        except Exception:
-            return make_response("Not found", 404)
-        if not path_resolved.is_file():
-            return make_response("Not found", 404)
-        with open(path_resolved, "r", encoding="utf-8") as handle:
-            result = json.load(handle)
-        if not isinstance(result, dict):
-            return make_response("Not found", 404)
-        context = _build_context(result)
         return render_template_string(REPORT_TEMPLATE, **context)
     except Exception:
         return make_response("Not found", 404)
@@ -2667,6 +2692,76 @@ def facts(audit_id):
         return send_from_directory(base, "measured_facts.json")
     except Exception:
         return make_response("Not found", 404)
+
+
+def _load_saved_context(audit_id):
+    if not re.match(r"^[A-Za-z0-9_-]{8,}$", str(audit_id)):
+        return None
+    path = Path(str(RUNS_DIR)) / str(audit_id) / "result.json"
+    runs_resolved = Path(str(RUNS_DIR)).resolve()
+    path_resolved = path.resolve()
+    try:
+        path_resolved.relative_to(runs_resolved)
+    except Exception:
+        return None
+    if not path_resolved.is_file():
+        return None
+    with open(path_resolved, "r", encoding="utf-8") as handle:
+        result = json.load(handle)
+    if not isinstance(result, dict):
+        return None
+    return _build_context(result)
+
+
+@app.route("/export/<audit_id>.pdf")
+def export_pdf(audit_id):
+    try:
+        context = _load_saved_context(audit_id)
+        if not context:
+            return make_response("Not found", 404)
+        lang = str(request.args.get("lang", "ro") or "ro").lower()
+        if lang not in ("ro", "en"):
+            lang = "ro"
+        html = build_export_html(
+            lambda **kwargs: render_template_string(REPORT_TEMPLATE, **kwargs),
+            context,
+            audit_id,
+            lang=lang,
+        )
+        run_dir = Path(str(RUNS_DIR)) / str(audit_id)
+        pdf_bytes = generate_pdf_bytes(html, run_dir)
+        filename = export_filename(context, audit_id, "pdf")
+        response = make_response(pdf_bytes)
+        response.headers["Content-Type"] = "application/pdf"
+        response.headers["Content-Disposition"] = f'attachment; filename="{filename}"'
+        return response
+    except Exception as exc:
+        try:
+            return make_response("PDF export failed: " + str(exc)[:200], 500)
+        except Exception:
+            return make_response("PDF export failed", 500)
+
+
+@app.route("/export/<audit_id>.docx")
+def export_docx(audit_id):
+    try:
+        context = _load_saved_context(audit_id)
+        if not context:
+            return make_response("Not found", 404)
+        lang = str(request.args.get("lang", "ro") or "ro").lower()
+        if lang not in ("ro", "en"):
+            lang = "ro"
+        docx_bytes = generate_docx_bytes(context, audit_id, lang=lang)
+        filename = export_filename(context, audit_id, "docx")
+        response = make_response(docx_bytes)
+        response.headers["Content-Type"] = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        response.headers["Content-Disposition"] = f'attachment; filename="{filename}"'
+        return response
+    except Exception as exc:
+        try:
+            return make_response("Word export failed: " + str(exc)[:200], 500)
+        except Exception:
+            return make_response("Word export failed", 500)
 
 
 @app.route("/demo-broken/")
