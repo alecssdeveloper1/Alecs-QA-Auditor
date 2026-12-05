@@ -50,6 +50,7 @@ Lipești un URL. În 1–3 minute primești un raport cu notă, probleme priorit
 | 🧠 | **Muse Ember judecă** — clasifică site-ul, explorează ca un vizitator, citește conținutul, prioritizează, scrie raportul |
 | 📸 | **Dovezi** — screenshot-uri și carduri vizuale pentru findings |
 | 🛠️ | **Fix-uri** — explicație simplă + cod gata de lipit (de revizuit) |
+| 📄 | **Export client** — PDF și Word cu tot raportul (dovezi, detalii tehnice, fix-uri) |
 | 🇷🇴 | **EN + RO** — interfață și raport bilingve |
 
 Regula: **codul măsoară, Ember judecă**. Ember nu inventează findings acolo unde se poate verifica.
@@ -85,6 +86,10 @@ Deschide **http://127.0.0.1:5055**, lipește URL-ul și pornește inspecția.
 
 Poți testa și site-ul demo defect din aplicație (`/demo-broken/`).
 
+Pe raport: **Descarcă PDF** / **Descarcă Word** (limbă RO sau EN). Include findings, dovezi (capturi + carduri), detalii tehnice, proof, fix-uri și checklist.
+
+Rapoarte deja rulate: `http://127.0.0.1:5055/view/<audit_id>`.
+
 ## 📊 Cost tipic per audit
 
 | Metrică | Interval |
@@ -101,8 +106,10 @@ Poți testa și site-ul demo defect din aplicație (`/demo-broken/`).
 | `pipeline.py` | Orchestrează auditul |
 | `ember_client.py` | Singurul loc care apelează Muse Ember |
 | `report.py` / `translate.py` | Raport + traducere română |
+| `export_report.py` | Export PDF (Playwright) și Word (`python-docx`) |
 | `checks_*.py`, `tls_check.py`, `pagespeed.py`… | Măsurători fără AI |
 | `demo_sites/broken/` | Site demo intenționat defect |
+| `context/MEMORY.md` | Memorie proiect (decizii, bug-uri, convenții) |
 
 ## 🔐 Securitate
 
@@ -141,6 +148,7 @@ Paste a URL. In 1–3 minutes you get a graded report with top findings, evidenc
 | 🧠 | **Muse Ember judges** — classifies the site, explores like a visitor, reads content, prioritizes, writes the report |
 | 📸 | **Evidence** — screenshots and visual cards for findings |
 | 🛠️ | **Fixes** — plain explanation + paste-ready code (review first) |
+| 📄 | **Client export** — PDF and Word with the full report (evidence, technical detail, fixes) |
 | 🇷🇴 | **EN + RO** — bilingual UI and report |
 
 Rule: **code measures, Ember judges**. Ember does not invent findings where code can verify.
@@ -160,6 +168,10 @@ python app.py
 ```
 
 Open **http://127.0.0.1:5055** and paste a website URL. Try the built-in broken demo at `/demo-broken/`.
+
+On the report: **Download PDF** / **Download Word** (RO or EN). Includes findings, evidence (screenshots + cards), technical detail, proof, fixes, and checklist.
+
+Past runs: `http://127.0.0.1:5055/view/<audit_id>`.
 
 ## Typical cost
 
