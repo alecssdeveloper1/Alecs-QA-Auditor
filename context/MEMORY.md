@@ -8,9 +8,9 @@
 
 ## Workflow obligatoriu
 
-1. După orice modificare de cod/docs: actualizează această memorie dacă e relevant
-2. Commit + push pe `main` (GitHub) imediat după modificări
-3. Nu lăsa schimbări netrimise pe remote
+1. După **orice** modificare (cod, docs, skills, config): actualizează această memorie dacă e relevant
+2. Commit + push pe `main` (GitHub) **imediat**, în același tur — fără cerere separată
+3. Nu lăsa niciodată schimbări doar locale; sync cu https://github.com/alecssdeveloper1/Alecs-QA-Auditor e implicit
 
 ## Skills locale
 

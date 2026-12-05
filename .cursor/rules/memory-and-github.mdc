@@ -3,14 +3,14 @@ description: Actualizează memoria proiectului și împinge pe GitHub după fiec
 alwaysApply: true
 ---
 
-# Memorie + GitHub
+# Memorie + GitHub (obligatoriu)
 
 - Răspunde utilizatorului mereu în **română**.
 - Citește `context/MEMORY.md` la începutul sarcinilor pe acest proiect.
-- După orice modificare de cod sau docs:
+- **După ORICE modificare** în proiect (cod, docs, skills, CSS, config, etc.) — fără excepții pentru „modificări mici”:
   1. Actualizează `context/MEMORY.md` dacă ai învățat ceva nou (decizie, bug, convenție, URL, workflow).
   2. Fă **commit** cu mesaj clar (de ce, nu doar ce).
-  3. Fă **push** pe `origin/main` imediat.
-- Nu lăsa modificări doar locale dacă utilizatorul a cerut sync GitHub (implicit pe acest proiect: da).
+  3. Fă **push** pe `origin/main` **imediat**, în același tur — nu aștepta o cerere separată.
+- Sync GitHub este **implicit da** pe acest proiect. Nu lăsa diferențe doar locale.
 - Nu modifica `git config`. Dacă lipsește identitatea, folosește env `GIT_AUTHOR_NAME` / `GIT_AUTHOR_EMAIL` / `GIT_COMMITTER_*` pe commit (Alecs / alecssdeveloper@gmail.com).
 - Nu comite secrete (`.env`, chei API).
