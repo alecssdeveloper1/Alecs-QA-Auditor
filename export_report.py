@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import base64
 import io
+import mimetypes
 import os
 import re
 from pathlib import Path
@@ -24,9 +26,48 @@ def _run_dir(audit_id):
     return Path(str(RUNS_DIR)) / str(audit_id)
 
 
-def _rewrite_shot_urls(html, audit_id):
-    pattern = re.compile(re.escape(f"/shots/{audit_id}/"))
-    return pattern.sub("", html)
+def _file_uri(path):
+    try:
+        return Path(path).resolve().as_uri()
+    except Exception:
+        return ""
+
+
+def _data_uri_for_file(path):
+    target = Path(path)
+    if not target.is_file():
+        return ""
+    mime, _ = mimetypes.guess_type(str(target))
+    if not mime:
+        suffix = target.suffix.lower()
+        mime = {
+            ".png": "image/png",
+            ".jpg": "image/jpeg",
+            ".jpeg": "image/jpeg",
+            ".gif": "image/gif",
+            ".webp": "image/webp",
+            ".svg": "image/svg+xml",
+            ".bmp": "image/bmp",
+        }.get(suffix, "application/octet-stream")
+    try:
+        raw = target.read_bytes()
+    except Exception:
+        return ""
+    encoded = base64.b64encode(raw).decode("ascii")
+    return f"data:{mime};base64,{encoded}"
+
+
+def _rewrite_shot_urls(html, audit_id, run_dir):
+    run_path = Path(run_dir).resolve()
+
+    def repl(match):
+        name = match.group(1)
+        target = run_path / name
+        uri = _data_uri_for_file(target)
+        return uri if uri else name
+
+    pattern = re.compile(re.escape(f"/shots/{audit_id}/") + r'([^"\'\s>]+)')
+    return pattern.sub(repl, html)
 
 
 def _prepare_export_script(lang):
@@ -44,6 +85,10 @@ def _prepare_export_script(lang):
         try {{ if (typeof setShowAllText === "function") {{ setShowAllText(btn, true); }} }} catch (e) {{}}
       }});
       document.querySelectorAll(".export-hide").forEach(function(el) {{ el.style.display = "none"; }});
+      document.querySelectorAll(".fix-code-wrap, .proof-detail, .mono-fact").forEach(function(el) {{
+        el.style.display = "block";
+        el.style.visibility = "visible";
+      }});
       document.body.classList.add("export-mode");
     }} catch (err) {{}}
   }}
@@ -66,17 +111,24 @@ body.export-mode .export-bar,
 body.export-mode .export-hide,
 body.export-mode .lightbox,
 body.export-mode .copy-btn { display: none !important; }
-body.export-mode details { break-inside: avoid; }
+body.export-mode details { break-inside: avoid; open: display; }
+body.export-mode details[open] > *:not(summary),
+body.export-mode details > *:not(summary) { display: block !important; }
 body.export-mode .finding-compact,
 body.export-mode .finding-item,
 body.export-mode .take-row,
 body.export-mode .shot,
-body.export-mode .evidence-box { break-inside: avoid; page-break-inside: avoid; }
-body.export-mode img { max-width: 100%; height: auto; }
+body.export-mode .evidence-box,
+body.export-mode .fix-code-wrap,
+body.export-mode .proof-detail { break-inside: avoid; page-break-inside: avoid; }
+body.export-mode img, body.export-mode svg { max-width: 100%; height: auto; }
 body.export-mode .showall-extra { display: block !important; }
+body.export-mode .fix-code-block { white-space: pre-wrap; word-break: break-word; font-size: 11px; }
 @media print {
   body { background: #fff !important; }
   a { color: inherit; text-decoration: none; }
+  details { open: display; }
+  details > *:not(summary) { display: block !important; }
 }
 </style>
 """
@@ -99,7 +151,8 @@ def build_export_html(render_html_fn, context, audit_id, lang="ro"):
     html = render_html_fn(**ctx)
     if not isinstance(html, str):
         html = str(html)
-    html = _rewrite_shot_urls(html, audit_id)
+    run_dir = _run_dir(audit_id)
+    html = _rewrite_shot_urls(html, audit_id, run_dir)
     html = _inject_export_assets(html, ctx["export_lang"])
     return html
 
@@ -114,10 +167,34 @@ def generate_pdf_bytes(html, run_dir):
     with sync_playwright() as pw:
         browser = pw.chromium.launch(headless=True)
         try:
-            page = browser.new_page()
-            page.set_content(html, wait_until="load", timeout=120000)
+            page = browser.new_page(viewport={"width": 1280, "height": 1800})
+            page.set_content(html, wait_until="load", timeout=180000)
             try:
-                page.wait_for_timeout(800)
+                page.evaluate(
+                    """() => {
+                      if (typeof showSource === 'function') showSource('all');
+                      document.querySelectorAll('details').forEach(d => d.setAttribute('open',''));
+                      document.querySelectorAll('.showall-extra').forEach(el => el.style.display='block');
+                      document.body.classList.add('export-mode');
+                    }"""
+                )
+            except Exception:
+                pass
+            try:
+                page.wait_for_timeout(1500)
+                page.evaluate(
+                    """async () => {
+                      const imgs = Array.from(document.images || []);
+                      await Promise.all(imgs.map(img => {
+                        if (img.complete) return Promise.resolve();
+                        return new Promise(resolve => {
+                          img.addEventListener('load', resolve, {once:true});
+                          img.addEventListener('error', resolve, {once:true});
+                          setTimeout(resolve, 4000);
+                        });
+                      }));
+                    }"""
+                )
             except Exception:
                 pass
             pdf_bytes = page.pdf(
@@ -129,6 +206,49 @@ def generate_pdf_bytes(html, run_dir):
         finally:
             browser.close()
     return pdf_bytes
+
+
+def _svg_to_png(path):
+    src = Path(path)
+    if not src.is_file():
+        return None
+    out = src.with_suffix(".export.png")
+    try:
+        if out.is_file() and out.stat().st_mtime >= src.stat().st_mtime:
+            return out
+    except Exception:
+        pass
+    try:
+        from playwright.sync_api import sync_playwright
+
+        uri = _file_uri(src)
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch(headless=True)
+            try:
+                page = browser.new_page(viewport={"width": 1200, "height": 900})
+                page.goto(uri, wait_until="load", timeout=60000)
+                page.wait_for_timeout(200)
+                page.screenshot(path=str(out), full_page=True)
+            finally:
+                browser.close()
+        return out if out.is_file() else None
+    except Exception:
+        return None
+
+
+def _resolve_image_path(path):
+    try:
+        target = Path(path)
+    except Exception:
+        return None
+    if not target.is_file():
+        return None
+    suffix = target.suffix.lower()
+    if suffix in (".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp"):
+        return target
+    if suffix == ".svg":
+        return _svg_to_png(target)
+    return None
 
 
 def _docx_add_heading(doc, text, level=1):
@@ -151,14 +271,48 @@ def _docx_add_para(doc, text, bold=False):
         pass
 
 
+def _docx_add_code(doc, text):
+    try:
+        value = str(text or "").rstrip()
+        if not value:
+            return
+        from docx.shared import Pt
+
+        p = doc.add_paragraph()
+        run = p.add_run(value)
+        run.font.name = "Consolas"
+        run.font.size = Pt(9)
+    except Exception:
+        _docx_add_para(doc, text)
+
+
 def _docx_add_image(doc, path, width_inches=5.5):
     try:
         from docx.shared import Inches
 
-        if path and Path(path).is_file():
-            doc.add_picture(str(path), width=Inches(width_inches))
+        resolved = _resolve_image_path(path)
+        if resolved and Path(resolved).is_file():
+            doc.add_picture(str(resolved), width=Inches(width_inches))
     except Exception:
         pass
+
+
+def _finding_images(check, evidence, cards, run_path):
+    images = []
+    seen = set()
+    for source in (evidence, cards):
+        if not check or not isinstance(source, dict):
+            continue
+        entry = source.get(check)
+        if not isinstance(entry, dict):
+            continue
+        name = str(entry.get("image") or "").strip()
+        if not name or name in seen:
+            continue
+        seen.add(name)
+        caption = str(entry.get("caption") or "").strip()
+        images.append({"path": run_path / name, "caption": caption})
+    return images
 
 
 def _pick_report(context, lang):
@@ -224,6 +378,8 @@ def generate_docx_bytes(context, audit_id, lang="ro"):
         cards = context.get("cards") if isinstance(context.get("cards"), dict) else {}
     proof_by_check = context.get("proof_by_check") if isinstance(context.get("proof_by_check"), dict) else {}
     not_checked_groups = context.get("not_checked_groups") if isinstance(context.get("not_checked_groups"), list) else []
+    fix_code = context.get("fix_code") if isinstance(context.get("fix_code"), dict) else {}
+    more_pages = context.get("more_pages") if isinstance(context.get("more_pages"), dict) else {}
     run_path = _run_dir(audit_id)
 
     title = "Alecs QA Auditor — Raport de inspecție" if lang == "ro" else "Alecs QA Auditor — Inspection report"
@@ -277,13 +433,10 @@ def generate_docx_bytes(context, audit_id, lang="ro"):
             title_f = finding.get("title") if isinstance(finding, dict) else check
             _docx_add_heading(doc, f"{index}. {title_f}", 2)
             _docx_add_para(doc, take.get("why") or "")
-            img_name = ""
-            if check in evidence and isinstance(evidence.get(check), dict):
-                img_name = evidence[check].get("image") or ""
-            if not img_name and check in cards and isinstance(cards.get(check), dict):
-                img_name = cards[check].get("image") or ""
-            if img_name:
-                _docx_add_image(doc, run_path / img_name)
+            for img in _finding_images(check, evidence, cards, run_path):
+                _docx_add_image(doc, img["path"])
+                if img.get("caption"):
+                    _docx_add_para(doc, _tr(context, img["caption"], lang))
 
     _docx_add_heading(doc, "Tot ce e greșit" if lang == "ro" else "Everything that is wrong", 1)
     for finding in findings:
@@ -294,15 +447,24 @@ def generate_docx_bytes(context, audit_id, lang="ro"):
         _docx_add_heading(doc, f"{num}. {title_f}".strip(), 2)
         sev = finding.get("severity") or ""
         cat = finding.get("category") or ""
-        _docx_add_para(doc, f"{sev} · {_tr(context, cat, lang)}".strip(" ·"))
+        found_by = str(finding.get("found_by") or "")
+        meta = f"{sev} · {_tr(context, cat, lang)}".strip(" ·")
+        if found_by == "ember":
+            meta += " · " + ("Găsit dinamic de Muse Ember" if lang == "ro" else "Found dynamically by Muse Ember")
+        elif found_by == "code":
+            meta += " · " + ("Găsit static de instrument" if lang == "ro" else "Found statically by the tool")
+        _docx_add_para(doc, meta)
+        if finding.get("found_how"):
+            _docx_add_para(doc, _tr(context, finding.get("found_how"), lang))
         _docx_add_para(doc, finding.get("plain") or "")
         if finding.get("fix_simple"):
             _docx_add_para(
                 doc,
                 (("Cum se remediază: " if lang == "ro" else "How to fix: ") + str(finding.get("fix_simple"))),
             )
+        _docx_add_para(doc, "Detaliu tehnic" if lang == "ro" else "Technical detail", bold=True)
         if finding.get("fix_technical"):
-            _docx_add_para(doc, ("Detaliu tehnic: " if lang == "ro" else "Technical detail: ") + str(finding.get("fix_technical")))
+            _docx_add_para(doc, str(finding.get("fix_technical")))
         if finding.get("fact"):
             _docx_add_para(doc, _tr(context, finding.get("fact"), lang))
         try:
@@ -315,15 +477,28 @@ def generate_docx_bytes(context, audit_id, lang="ro"):
         check = str(finding.get("check") or "")
         lines = proof_by_check.get(check) if check else None
         if isinstance(lines, list) and lines:
-            for line in lines[:8]:
+            _docx_add_para(doc, "Măsurat de instrument" if lang == "ro" else "Measured by the tool", bold=True)
+            for line in lines[:12]:
                 _docx_add_para(doc, "• " + _tr(context, line, lang))
-        img_name = ""
-        if check in evidence and isinstance(evidence.get(check), dict):
-            img_name = evidence[check].get("image") or ""
-        if not img_name and check in cards and isinstance(cards.get(check), dict):
-            img_name = cards[check].get("image") or ""
-        if img_name:
-            _docx_add_image(doc, run_path / img_name)
+        fix_entry = fix_code.get(check) if check else None
+        if isinstance(fix_entry, dict) and fix_entry.get("ok") and fix_entry.get("code"):
+            _docx_add_para(
+                doc,
+                "Remediere gata de lipit" if lang == "ro" else "Ready-to-paste fix",
+                bold=True,
+            )
+            if fix_entry.get("language"):
+                _docx_add_para(doc, _tr(context, fix_entry.get("language"), lang))
+            if fix_entry.get("where"):
+                _docx_add_para(doc, _tr(context, fix_entry.get("where"), lang))
+            _docx_add_code(doc, fix_entry.get("code"))
+        images = _finding_images(check, evidence, cards, run_path)
+        if images:
+            _docx_add_para(doc, "Dovadă" if lang == "ro" else "Evidence", bold=True)
+            for img in images:
+                _docx_add_image(doc, img["path"])
+                if img.get("caption"):
+                    _docx_add_para(doc, _tr(context, img["caption"], lang))
 
     _docx_add_heading(doc, "Cât ar costa" if lang == "ro" else "What it would cost", 1)
     rec = str(facts.get("recommendation") or "")
@@ -406,6 +581,30 @@ def generate_docx_bytes(context, audit_id, lang="ro"):
             shot = step.get("screenshot") or step.get("image") or ""
             if shot:
                 _docx_add_image(doc, run_path / shot, width_inches=4.5)
+
+    pages = more_pages.get("pages") if isinstance(more_pages.get("pages"), list) else []
+    if pages:
+        _docx_add_heading(doc, "Pagini interne" if lang == "ro" else "Inner pages", 1)
+        for page in pages:
+            if not isinstance(page, dict):
+                continue
+            page_url = page.get("url") or ""
+            _docx_add_para(doc, str(page_url), bold=True)
+            if page.get("reason"):
+                _docx_add_para(doc, _tr(context, page.get("reason"), lang))
+            if page.get("first_impression"):
+                _docx_add_para(doc, str(page.get("first_impression")))
+            score = page.get("quality_score")
+            if score is not None:
+                _docx_add_para(doc, f"{'Scor' if lang == 'ro' else 'Score'}: {score}/10")
+            img = page.get("image") or ""
+            if img:
+                _docx_add_image(doc, run_path / img, width_inches=4.8)
+            for issue in page.get("content_issues") or []:
+                if isinstance(issue, dict):
+                    quote = issue.get("quote") or ""
+                    problem = issue.get("problem") or ""
+                    _docx_add_para(doc, f"• {quote} — {problem}".strip(" —"))
 
     visual = facts.get("visual") if isinstance(facts.get("visual"), list) else []
     if visual:
