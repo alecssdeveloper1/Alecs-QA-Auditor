@@ -190,10 +190,12 @@ p, li { max-width: 75ch; }
 .lang-switch button { background: transparent; border: 0; border-radius: 0; padding: 0 0 4px; color: #6b675c; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; letter-spacing: 2px; text-transform: uppercase; cursor: pointer; }
 .lang-switch button:hover { color: #b91c1c; }
 .lang-switch button.active { color: #171713; border-bottom: 2px solid #b91c1c; }
-.export-bar { display: flex; flex-wrap: wrap; gap: 18px; align-items: center; margin: 18px 0 0; }
-.export-bar a { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; text-decoration: underline; text-underline-offset: 3px; color: #171713; }
-.export-bar a:hover { color: #b91c1c; }
-.export-bar .export-note { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; color: #6b675c; letter-spacing: 0.5px; }
+.export-bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 18px 0 0; padding: 14px 0; border-top: 1px solid #d9d4c8; border-bottom: 1px solid #d9d4c8; }
+.export-bar a, a.export-btn { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; text-decoration: none; color: #171713; border: 1.5px solid #171713; padding: 10px 14px; min-height: 44px; display: inline-flex; align-items: center; box-sizing: border-box; }
+.export-bar a:hover, a.export-btn:hover { color: #fff; background: #b91c1c; border-color: #b91c1c; }
+.export-bar .export-note { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; color: #6b675c; letter-spacing: 0.5px; width: 100%; }
+.report-actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+body.export-mode .export-hide { display: none !important; }
 .source-switch { display: flex; gap: 28px; margin: 18px 0 8px; flex-wrap: wrap; }
 .source-switch button { background: transparent; border: 0; border-radius: 0; padding: 0 0 4px; color: #6b675c; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; letter-spacing: 2px; text-transform: uppercase; cursor: pointer; white-space: nowrap; min-height: 40px; display: inline-flex; align-items: center; }
 .source-switch button span { white-space: nowrap; }
@@ -756,7 +758,15 @@ REPORT_TEMPLATE = """<!DOCTYPE html>
 <div class="report-head">
 <div class="section-label"><span class="lang-en">Inspection report</span><span class="lang-ro" style="display:none;">Raport de inspec&#355;ie</span></div>
 <h1 class="report-title">{{ url }}</h1>
-<div class="report-meta"><span><span class="lang-en">Date:</span><span class="lang-ro" style="display:none;">Data:</span> <span id="report-date"></span></span><a class="new-audit" href="/"><span class="lang-en">New audit</span><span class="lang-ro" style="display:none;">Audit nou</span></a></div>
+<div class="report-meta"><span><span class="lang-en">Date:</span><span class="lang-ro" style="display:none;">Data:</span> <span id="report-date"></span></span>
+<div class="report-actions export-hide">
+{% if audit_id %}
+<a class="export-btn" id="export-pdf-btn" href="/export/{{ audit_id }}.pdf?lang=ro"><span class="lang-en">Download PDF</span><span class="lang-ro" style="display:none;">Descarcă PDF</span></a>
+<a class="export-btn" id="export-docx-btn" href="/export/{{ audit_id }}.docx?lang=ro"><span class="lang-en">Download Word</span><span class="lang-ro" style="display:none;">Descarcă Word</span></a>
+{% endif %}
+<a class="new-audit" href="/"><span class="lang-en">New audit</span><span class="lang-ro" style="display:none;">Audit nou</span></a>
+</div>
+</div>
 </div>
 {% set bot_wall_info = (facts.get("bot_wall") if (facts is defined and facts and facts.get("bot_wall")) else (bot_wall if (bot_wall is defined and bot_wall) else {"detected": False, "reason": ""})) %}
 {% if bot_wall_info and bot_wall_info.get("detected") %}
@@ -771,12 +781,12 @@ REPORT_TEMPLATE = """<!DOCTYPE html>
 <button type="button" id="btn-ro" onclick="showLang('ro')">Rom&#226;n&#259;</button>
 </div>
 {% if audit_id %}
-<div class="export-bar export-hide">
-<a href="/export/{{ audit_id }}.pdf?lang=ro"><span class="lang-en">Download PDF (RO)</span><span class="lang-ro" style="display:none;">Descarcă PDF (RO)</span></a>
-<a href="/export/{{ audit_id }}.pdf?lang=en"><span class="lang-en">Download PDF (EN)</span><span class="lang-ro" style="display:none;">Descarcă PDF (EN)</span></a>
-<a href="/export/{{ audit_id }}.docx?lang=ro"><span class="lang-en">Download Word (RO)</span><span class="lang-ro" style="display:none;">Descarcă Word (RO)</span></a>
-<a href="/export/{{ audit_id }}.docx?lang=en"><span class="lang-en">Download Word (EN)</span><span class="lang-ro" style="display:none;">Descarcă Word (EN)</span></a>
-<span class="export-note"><span class="lang-en">Full report: all findings, evidence, checklist</span><span class="lang-ro" style="display:none;">Raport complet: toate constatările, dovezile, checklist</span></span>
+<div class="export-bar export-hide" id="export-bar">
+<a id="export-pdf-ro" href="/export/{{ audit_id }}.pdf?lang=ro"><span class="lang-en">PDF Romanian</span><span class="lang-ro" style="display:none;">PDF română</span></a>
+<a id="export-pdf-en" href="/export/{{ audit_id }}.pdf?lang=en"><span class="lang-en">PDF English</span><span class="lang-ro" style="display:none;">PDF engleză</span></a>
+<a id="export-docx-ro" href="/export/{{ audit_id }}.docx?lang=ro"><span class="lang-en">Word Romanian</span><span class="lang-ro" style="display:none;">Word română</span></a>
+<a id="export-docx-en" href="/export/{{ audit_id }}.docx?lang=en"><span class="lang-en">Word English</span><span class="lang-ro" style="display:none;">Word engleză</span></a>
+<span class="export-note"><span class="lang-en">Full report with all findings, evidence and technical details</span><span class="lang-ro" style="display:none;">Raport complet: constatări, dovezi și detalii tehnice</span></span>
 </div>
 {% endif %}
 <section class="grade-section">
@@ -1461,6 +1471,14 @@ function showLang(lang) {
   if (roOld) { roOld.style.display = lang === "ro" ? "block" : "none"; }
   document.getElementById("btn-en").className = lang === "en" ? "active" : "";
   document.getElementById("btn-ro").className = lang === "ro" ? "active" : "";
+  var pdfBtn = document.getElementById("export-pdf-btn");
+  var docxBtn = document.getElementById("export-docx-btn");
+  if (pdfBtn) {
+    pdfBtn.href = pdfBtn.href.replace(/([?&]lang=)(ro|en)/, "$1" + lang);
+  }
+  if (docxBtn) {
+    docxBtn.href = docxBtn.href.replace(/([?&]lang=)(ro|en)/, "$1" + lang);
+  }
   var imgs = document.querySelectorAll("img[data-alt-en]");
   for (var m = 0; m < imgs.length; m++) {
     var altRo = imgs[m].getAttribute("data-alt-ro");

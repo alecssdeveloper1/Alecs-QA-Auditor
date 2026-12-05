@@ -25,6 +25,7 @@
 - Export client: `/export/<audit_id>.pdf?lang=ro|en` și `/export/<audit_id>.docx?lang=ro|en` (butoane pe raport; PDF via Playwright print full HTML expanded; Word via `python-docx`)
 - Export include: findings + detaliu tehnic + proof + fix_code + dovezi (PNG + SVG convertite) + checklist + shopper + pagini interne + capturi
 - README documentează export PDF/Word, `/view/<audit_id>` și `export_report.py`
+- Butoane export vizibile: lângă „Audit nou” (PDF/Word) + bară sub limba (RO/EN); `body.export-mode .export-hide` le ascunde la print
 
 ## Convenții RO importante
 
